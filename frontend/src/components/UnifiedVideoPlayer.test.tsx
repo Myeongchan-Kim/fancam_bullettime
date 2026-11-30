@@ -81,4 +81,16 @@ describe('UnifiedVideoPlayer direct MP4 & YouTube adapter', () => {
     );
     expect(html).toContain('rotate(90deg)');
   });
+
+  it('applies 9:16 pillarbox crop styling when cropVertical is enabled', () => {
+    const html = renderToStaticMarkup(
+      <UnifiedVideoPlayer
+        videoId="6xbVjMlhO-U"
+        videoUrl="https://www.youtube.com/watch?v=6xbVjMlhO-U"
+        cropVertical
+        className="w-full h-full"
+      />
+    );
+    expect(html).toContain('316.05%');
+  });
 });

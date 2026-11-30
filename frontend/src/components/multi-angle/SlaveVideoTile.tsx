@@ -1,7 +1,7 @@
 import React from 'react';
 import { YouTubeEvent, YouTubeProps } from 'react-youtube';
 import { Link } from 'react-router-dom';
-import { Maximize2, ExternalLink, RotateCw } from 'lucide-react';
+import { Maximize2, ExternalLink, RotateCw, Crop } from 'lucide-react';
 import { Video } from '../../types';
 import UnifiedVideoPlayer from '../UnifiedVideoPlayer';
 
@@ -13,6 +13,9 @@ interface SlaveVideoTileProps {
   rotation?: 0 | 90 | 180 | 270;
   rotations?: Record<number, 0 | 90 | 180 | 270>;
   onRotate?: (videoId: number) => void;
+  cropVertical?: boolean;
+  crops?: Record<number, boolean>;
+  onToggleCrop?: (videoId: number) => void;
   aspectClass?: string;
   compact?: boolean;
   badgeText?: string;
@@ -26,12 +29,16 @@ export const SlaveVideoTile: React.FC<SlaveVideoTileProps> = ({
   rotation,
   rotations,
   onRotate,
+  cropVertical,
+  crops,
+  onToggleCrop,
   aspectClass = 'aspect-video',
   compact = false,
   badgeText = 'SET AS MASTER',
 }) => {
   const [isTouchActive, setIsTouchActive] = React.useState(false);
   const effectiveRotation = rotation ?? (rotations ? rotations[video.id] : 0) ?? 0;
+  const effectiveCrop = Boolean(cropVertical ?? (crops ? crops[video.id] : false));
 
   return (
     <div
@@ -44,6 +51,7 @@ export const SlaveVideoTile: React.FC<SlaveVideoTileProps> = ({
         videoUrl={video.url}
         opts={opts}
         rotation={effectiveRotation}
+        cropVertical={effectiveCrop}
         onReady={(e) => onReady(e, video.id)}
         className="w-full h-full absolute inset-0 pointer-events-none"
         iframeClassName="w-full h-full block"
@@ -58,6 +66,23 @@ export const SlaveVideoTile: React.FC<SlaveVideoTileProps> = ({
         }`}
       >
         <div className="flex justify-end gap-1.5">
+          {onToggleCrop && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleCrop(video.id);
+              }}
+              className={`p-1.5 rounded transition-colors cursor-pointer ${
+                effectiveCrop
+                  ? 'bg-twice-apricot text-black'
+                  : 'bg-black/60 text-white/90 hover:text-twice-apricot'
+              }`}
+              title={effectiveCrop ? 'Restore 16:9 original ratio' : 'Crop 9:16 (remove black sidebars)'}
+            >
+              <Crop className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+            </button>
+          )}
           {onRotate && (
             <button
               type="button"

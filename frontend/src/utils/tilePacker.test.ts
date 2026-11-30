@@ -6,6 +6,8 @@ import {
   packMobileLiveAndStandbyTiles,
   getMobileLiveSlaveIds,
   getAdaptiveMobileSlaveCap,
+  getDesktopGridColumns,
+  packDesktopExtraRows,
 } from './tilePacker';
 import { Video } from '../types';
 
@@ -290,6 +292,98 @@ describe('tilePacker', () => {
       // Top two slave positions must be the live videos (5 and 2), and bottom two must be the standby videos (3 and 4)
       expect(slaveOrder.slice(0, 2).sort()).toEqual([2, 5]);
       expect(slaveOrder.slice(2)).toEqual([3, 4]);
+    });
+  });
+
+  describe('packDesktopExtraRows', () => {
+    it('caps per-row density to at most 2 horizontal or 3 vertical/mixed large tiles so each viewport stays uncluttered', () => {
+      const horizontals = Array.from({ length: 5 }, (_, i) =>
+        createMockVideo(100 + i, { aspect_ratio: 1.7778, view_count: 10000 - i * 500 })
+      );
+      const verticals = Array.from({ length: 7 }, (_, i) =>
+        createMockVideo(200 + i, { aspect_ratio: 0.5625, view_count: 9000 - i * 500 })
+      );
+
+      const rows = packDesktopExtraRows(horizontals, verticals);
+
+      // Every input video must appear exactly once
+      const allIds = rows.flatMap((r) => r.items.map((it) => it.video.id));
+      expect(allIds.length).toBe(12);
+      expect(new Set(allIds).size).toBe(12);
+
+      // Every row must have at most 3 tiles (never cramming 4-10 tiny tiles in a single row)
+      for (const row of rows) {
+        expect(row.items.length).toBeLessThanOrEqual(3);
+      }
+
+      // First two rows are 2-col horizontal pairs (50% width = 1/4 viewport each)
+      expect(rows[0].items.length).toBe(2);
+      expect(rows[0].isVerticalRow).toBe(false);
+      expect(rows[1].items.length).toBe(2);
+      expect(rows[1].isVerticalRow).toBe(false);
+
+      // Transition mixed row combines the leftover 1H + 2V (exact same height)
+      expect(rows[2].items.length).toBe(3);
+      expect(rows[2].isVerticalRow).toBe(false);
+
+      // Remaining 5 verticals form viewport-height 3-col vertical rows (3V, then 2V padded to 3V)
+      expect(rows[3].items.length).toBe(3);
+      expect(rows[3].isVerticalRow).toBe(true);
+      expect(rows[4].items.length).toBe(2);
+      expect(rows[4].isVerticalRow).toBe(true);
+      expect(rows[4].hasTrailingSpacer).toBe(true);
+    });
+
+    it('pads incomplete pure-vertical rows to 3-column tracks so 1-2 leftover verticals keep viewport-height 3-col proportions', () => {
+      const verticals = [
+        createMockVideo(1, { aspect_ratio: 0.5625 }),
+        createMockVideo(2, { aspect_ratio: 0.5625 }),
+      ];
+
+      const rows = packDesktopExtraRows([], verticals);
+      expect(rows.length).toBe(1);
+      expect(rows[0].isVerticalRow).toBe(true);
+      expect(rows[0].totalUnits).toBe(243); // 3 * 81fr
+      expect(rows[0].hasTrailingSpacer).toBe(true);
+    });
+
+    it('packs pure horizontal extra videos into consistent 2-column (1/4-viewport) rows with spacer on odd remainder', () => {
+      const horizontals = Array.from({ length: 5 }, (_, i) =>
+        createMockVideo(300 + i, { aspect_ratio: 1.7778 })
+      );
+
+      const rows = packDesktopExtraRows(horizontals, []);
+      expect(rows.length).toBe(3);
+      expect(rows[0].items.length).toBe(2);
+      expect(rows[1].items.length).toBe(2);
+      expect(rows[2].items.length).toBe(1);
+      expect(rows[2].hasTrailingSpacer).toBe(true);
+      expect(rows[2].totalUnits).toBe(512); // Same 2-col width as rows above
+    });
+
+    it('adapts column counts dynamically for 16:9, 21:9 ultrawide, and 32:9 super-ultrawide viewports', () => {
+      expect(getDesktopGridColumns(1440, 900)).toEqual({ hCols: 2, vCols: 3 });
+      expect(getDesktopGridColumns(1920, 1080)).toEqual({ hCols: 2, vCols: 3 });
+      expect(getDesktopGridColumns(2560, 1080)).toEqual({ hCols: 3, vCols: 4 });
+      expect(getDesktopGridColumns(3440, 1440)).toEqual({ hCols: 3, vCols: 4 });
+      expect(getDesktopGridColumns(3840, 1080)).toEqual({ hCols: 4, vCols: 6 });
+
+      // 21:9 ultrawide packing: 3 horizontals per row and 4 verticals per row
+      const horizontals = Array.from({ length: 6 }, (_, i) =>
+        createMockVideo(400 + i, { aspect_ratio: 1.7778 })
+      );
+      const verticals = Array.from({ length: 5 }, (_, i) =>
+        createMockVideo(500 + i, { aspect_ratio: 0.5625 })
+      );
+      const rows = packDesktopExtraRows(horizontals, verticals, { hCols: 3, vCols: 4 });
+      expect(rows[0].items.length).toBe(3);
+      expect(rows[1].items.length).toBe(3);
+      expect(rows[2].items.length).toBe(4);
+      expect(rows[2].isVerticalRow).toBe(true);
+      expect(rows[2].vColCount).toBe(4);
+      expect(rows[3].items.length).toBe(1);
+      expect(rows[3].hasTrailingSpacer).toBe(true);
+      expect(rows[3].totalUnits).toBe(4 * 81);
     });
   });
 });

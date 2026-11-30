@@ -79,6 +79,7 @@ export interface UnifiedVideoPlayerProps {
   videoUrl?: string | null;
   opts?: YouTubeProps['opts'];
   rotation?: 0 | 90 | 180 | 270;
+  cropVertical?: boolean;
   onReady?: (e: YouTubeEvent) => void;
   onPlay?: (e: YouTubeEvent) => void;
   onPause?: (e: YouTubeEvent) => void;
@@ -92,6 +93,7 @@ const UnifiedVideoPlayer: React.FC<UnifiedVideoPlayerProps> = ({
   videoUrl,
   opts,
   rotation = 0,
+  cropVertical = false,
   onReady,
   onPlay,
   onPause,
@@ -144,12 +146,34 @@ const UnifiedVideoPlayer: React.FC<UnifiedVideoPlayerProps> = ({
   }, [isDirect, videoUrl, initialMute, initialStart, onReady]);
 
   const isQuarterTurn = rotation === 90 || rotation === 270;
-  const rotationStyle: React.CSSProperties | undefined = rotation
-    ? {
-        transform: isQuarterTurn ? `rotate(${rotation}deg) scale(1.78)` : `rotate(${rotation}deg)`,
-        transformOrigin: 'center center',
-      }
-    : undefined;
+  const transformParts: string[] = [];
+  if (cropVertical) {
+    transformParts.push('translateX(-50%)');
+  }
+  if (rotation) {
+    transformParts.push(isQuarterTurn ? `rotate(${rotation}deg) scale(1.78)` : `rotate(${rotation}deg)`);
+  }
+  const mediaWrapperStyle: React.CSSProperties | undefined =
+    cropVertical || rotation
+      ? {
+          ...(cropVertical
+            ? {
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: '50%',
+                width: '316.05%',
+                height: '100%',
+              }
+            : {}),
+          ...(transformParts.length > 0
+            ? {
+                transform: transformParts.join(' '),
+                transformOrigin: 'center center',
+              }
+            : {}),
+        }
+      : undefined;
 
   const mergedOpts: YouTubeProps['opts'] = opts
     ? {
@@ -162,35 +186,21 @@ const UnifiedVideoPlayer: React.FC<UnifiedVideoPlayerProps> = ({
     : { playerVars: { cc_load_policy: 0 } };
 
   if (!isDirect) {
-    if (rotation) {
-      return (
-        <div className={`${className || ''} overflow-hidden`}>
-          <div className="w-full h-full" style={rotationStyle}>
-            <YouTube
-              videoId={videoId}
-              opts={mergedOpts}
-              onReady={onReady}
-              onPlay={onPlay}
-              onPause={onPause}
-              onStateChange={onStateChange}
-              className="w-full h-full"
-              iframeClassName={iframeClassName}
-            />
-          </div>
-        </div>
-      );
-    }
     return (
-      <YouTube
-        videoId={videoId}
-        opts={mergedOpts}
-        onReady={onReady}
-        onPlay={onPlay}
-        onPause={onPause}
-        onStateChange={onStateChange}
-        className={className}
-        iframeClassName={iframeClassName}
-      />
+      <div className={`${className || ''} overflow-hidden`}>
+        <div className="w-full h-full" style={mediaWrapperStyle}>
+          <YouTube
+            videoId={videoId}
+            opts={mergedOpts}
+            onReady={onReady}
+            onPlay={onPlay}
+            onPause={onPause}
+            onStateChange={onStateChange}
+            className="w-full h-full"
+            iframeClassName={iframeClassName}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -199,7 +209,7 @@ const UnifiedVideoPlayer: React.FC<UnifiedVideoPlayerProps> = ({
       <video
         ref={videoRef}
         src={videoUrl || undefined}
-        style={rotationStyle}
+        style={mediaWrapperStyle}
         className={`${iframeClassName || 'w-full h-full block'} object-contain bg-black`}
         playsInline
         preload="auto"

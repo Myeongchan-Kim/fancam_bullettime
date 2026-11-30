@@ -26,9 +26,9 @@ function MainContent() {
 
   return (
     <main
-      className={`flex-grow max-w-7xl mx-auto w-full ${
+      className={`flex-grow w-full ${
         isVideoDetail
-          ? 'px-0 sm:px-6 lg:px-8 py-0 sm:py-8'
+          ? 'px-0 sm:px-4 lg:px-6 py-0 sm:py-6'
           : 'px-4 sm:px-6 lg:px-8 py-8'
       }`}
     >
@@ -54,7 +54,7 @@ function AppShell() {
         <div className="min-h-screen flex flex-col">
           {/* Navigation Header */}
           <nav className="z-50 bg-slate-900/80 backdrop-blur-md border-b border-slate-700">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="w-full px-4 sm:px-6 lg:px-8">
               <div className="flex items-center justify-between h-16">
                 <Link to="/" className="flex items-center space-x-2">
                   <Candy className="h-8 w-8 text-twice-magenta" />
