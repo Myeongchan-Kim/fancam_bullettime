@@ -897,10 +897,11 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
     <div className="w-full rounded-none sm:rounded-3xl overflow-hidden shadow-2xl border-0 sm:border border-slate-800 bg-slate-950 p-0 relative min-h-[380px] sm:min-h-[500px] flex flex-col">
       {/* Multi-Angle Pre-Buffer & Play Overlay Screen */}
       <div 
-        className={`absolute inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-6 text-center select-none transition-opacity duration-500 ${
+        className={`absolute inset-0 z-50 bg-slate-950 flex flex-col items-center justify-start select-none transition-opacity duration-500 ${
           isBarrierReleased ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
         }`}
       >
+        <div className="w-full h-[min(72vh,560px)] flex flex-col items-center justify-center p-6 text-center">
         {isLoadingData || !masterVideo || !isReadyToPlay ? (
           /* Pre-buffering Loading State */
           <div className="flex flex-col items-center max-w-md w-full">
@@ -960,6 +961,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
             </button>
           </div>
         )}
+        </div>
       </div>
 
       {/* Dedicated Master Video Top Control Bar (Non-overlapping, directly above video wall) */}

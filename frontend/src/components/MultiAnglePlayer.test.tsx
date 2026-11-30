@@ -68,4 +68,17 @@ describe('MultiAnglePlayer desktop initial render', () => {
 
     expect(html).toContain('250720 TWICE Fancam');
   });
+
+  it('anchors loading overlay content within the top viewport band so tall multi-row walls do not push the spinner below the fold', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/video/597']}>
+        <GlobalAudioProvider>
+          <MultiAnglePlayer videos={[]} isLoadingData={true} />
+        </GlobalAudioProvider>
+      </MemoryRouter>
+    );
+
+    expect(html).toContain('h-[min(72vh,560px)]');
+    expect(html).not.toMatch(/absolute inset-0 z-50[^"]*justify-center/);
+  });
 });
