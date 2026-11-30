@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useImperativeHandle, forwardRef, useCallback } from 'react';
-import YouTube, { YouTubeEvent, YouTubePlayer } from 'react-youtube';
+import { YouTubeEvent, YouTubePlayer } from 'react-youtube';
 import { Maximize2, ExternalLink, Volume2, VolumeX, Sparkles, Play, Monitor } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Video } from '../types';
@@ -7,6 +7,7 @@ import { getMasterConcertTime, getLocalVideoTime, isVideoActiveAtConcertTime, ev
 import { packMobileTiles, packMobileLiveAndStandbyTiles, isVerticalVideo, getMobileLiveSlaveIds, getAdaptiveMobileSlaveCap, VideoTile } from '../utils/tilePacker';
 import { useGlobalAudio } from '../context/AudioContext';
 import { SlaveVideoTile } from './multi-angle/SlaveVideoTile';
+import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 
 export interface MultiAnglePlayerRef {
   getCurrentConcertTime: () => number;
@@ -913,10 +914,11 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                 /* Standalone Master */
                 <div className={`${isMasterVertical ? 'aspect-[9/16] max-h-[75vh] mx-auto' : 'aspect-video w-full'} relative bg-black`}>
                   {masterVideo && (
-                    <YouTube 
+                    <UnifiedVideoPlayer
                       key={`master-${masterVideo.id}`}
-                      videoId={masterVideo.youtube_id} 
-                      opts={optsMaster} 
+                      videoId={masterVideo.youtube_id}
+                      videoUrl={masterVideo.url}
+                      opts={optsMaster}
                       onReady={(e) => handleReady(e, masterVideo.id)}
                       onPlay={handlePlay}
                       onPause={handlePause}
@@ -934,10 +936,11 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                 <div className="grid grid-cols-3 gap-0.5 w-full bg-slate-950">
                   <div className="aspect-video relative bg-black w-full">
                     {masterVideo && (
-                      <YouTube 
+                      <UnifiedVideoPlayer
                         key={`master-${masterVideo.id}`}
-                        videoId={masterVideo.youtube_id} 
-                        opts={optsMaster} 
+                        videoId={masterVideo.youtube_id}
+                        videoUrl={masterVideo.url}
+                        opts={optsMaster}
                         onReady={(e) => handleReady(e, masterVideo.id)}
                         onPlay={handlePlay}
                         onPause={handlePause}
@@ -994,9 +997,10 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                   <div className={`grid ${topRowGridClass} gap-0.5 w-full bg-slate-950`}>
                     <div className="aspect-[9/16] relative bg-black w-full">
                       {masterVideo && (
-                        <YouTube
+                        <UnifiedVideoPlayer
                           key={`master-${masterVideo.id}`}
                           videoId={masterVideo.youtube_id}
+                          videoUrl={masterVideo.url}
                           opts={optsMaster}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
@@ -1159,9 +1163,10 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                     {/* Master Column (256fr, 16:9 -> height 144fr) */}
                     <div className="aspect-video relative bg-black w-full">
                       {masterVideo && (
-                        <YouTube
+                        <UnifiedVideoPlayer
                           key={`master-${masterVideo.id}`}
                           videoId={masterVideo.youtube_id}
+                          videoUrl={masterVideo.url}
                           opts={optsMaster}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
@@ -1269,10 +1274,11 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                   {/* Master Column (8 cols) */}
                   <div className="col-span-8 aspect-video relative bg-black w-full">
                     {masterVideo && (
-                      <YouTube 
+                      <UnifiedVideoPlayer
                         key={`master-${masterVideo.id}`}
-                        videoId={masterVideo.youtube_id} 
-                        opts={optsMaster} 
+                        videoId={masterVideo.youtube_id}
+                        videoUrl={masterVideo.url}
+                        opts={optsMaster}
                         onReady={(e) => handleReady(e, masterVideo.id)}
                         onPlay={handlePlay}
                         onPause={handlePause}
@@ -1349,9 +1355,10 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                   <div key={group.id} className="w-full flex flex-col relative bg-black">
                     <div className={`w-full relative bg-black overflow-hidden ${isVertical ? 'aspect-[9/16] max-h-[70vh] mx-auto' : 'aspect-video'}`}>
                       {masterVideo && (
-                        <YouTube
+                        <UnifiedVideoPlayer
                           key={`master-${masterVideo.id}`}
                           videoId={masterVideo.youtube_id}
+                          videoUrl={masterVideo.url}
                           opts={optsMaster}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
@@ -1463,9 +1470,10 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       triggerOverlay();
                     }}
                   >
-                    <YouTube
+                    <UnifiedVideoPlayer
                       key={tile.isMaster ? `master-${video.id}` : `slave-${video.id}`}
                       videoId={video.youtube_id}
+                      videoUrl={video.url}
                       opts={tile.isMaster ? optsMaster : getSlaveOpts(video)}
                       onReady={(e) => handleReady(e, video.id)}
                       onPlay={tile.isMaster ? handlePlay : undefined}

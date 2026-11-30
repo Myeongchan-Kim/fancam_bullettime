@@ -10,6 +10,7 @@ from .utils import (
     serialize_contribution,
     verify_admin,
     get_video_id,
+    extract_media_id,
     _maybe_auto_approve,
     internal_approve_contribution,
 )
@@ -19,9 +20,9 @@ router = APIRouter(prefix="/api", tags=["contributions"])
 @router.post("/contributions", response_model=ContributionBase)
 def create_general_contribution(contribution: ContributionCreate, request: Request, db: Session = Depends(get_db)):
     if not contribution.suggested_url: raise HTTPException(status_code=400, detail="suggested_url is required")
-    yt_id = get_video_id(contribution.suggested_url)
-    if not yt_id: raise HTTPException(status_code=400, detail="Invalid YouTube URL")
-    if db.query(Video).filter(Video.youtube_id == yt_id).first(): raise HTTPException(status_code=400, detail="Video already exists")
+    media_id = extract_media_id(contribution.suggested_url)
+    if not media_id: raise HTTPException(status_code=400, detail="Invalid YouTube or direct media URL")
+    if db.query(Video).filter(Video.youtube_id == media_id).first(): raise HTTPException(status_code=400, detail="Video already exists")
         
     new_contrib = Contribution(
         suggested_url=contribution.suggested_url,

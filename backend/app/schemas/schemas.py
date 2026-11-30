@@ -15,6 +15,16 @@ class SongBase(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class SongCreate(BaseModel):
+    name: str
+    order: Optional[int] = None
+    is_solo: bool = False
+    member_name: Optional[str] = None
+    act: Optional[str] = None
+    stage_outfit: Optional[str] = None
+    visual_notes: Optional[str] = None
+    description: Optional[str] = None
+
 class ConcertSetlistBase(BaseModel):
     id: int
     concert_id: int
@@ -36,6 +46,12 @@ class ConcertBase(BaseModel):
     setlist: List[ConcertSetlistBase] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+class ConcertCreate(BaseModel):
+    date: datetime
+    city: str
+    country: str
+    venue: str
 
 class TagBase(BaseModel):
     id: int

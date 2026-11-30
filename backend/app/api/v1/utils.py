@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ...models.models import Video, Song, ConcertSetlist, Contribution, Tag
 from ...core.config import settings
-from ...core.youtube_utils import get_video_id, timestamp_to_seconds
+from ...core.youtube_utils import get_video_id, extract_media_id, is_direct_media_url, timestamp_to_seconds
 
 logger = logging.getLogger(__name__)
 
@@ -155,16 +155,17 @@ def internal_approve_contribution(db: Session, contribution_id: int):
     if not contrib: raise Exception("Contribution not found")
     if contrib.video_id is not None or contrib.suggested_url:
         if contrib.video_id is None:
-            yt_id = get_video_id(contrib.suggested_url)
-            if not yt_id: raise Exception("Invalid YouTube URL")
-            existing = db.query(Video).filter(Video.youtube_id == yt_id).first()
+            media_id = extract_media_id(contrib.suggested_url)
+            if not media_id: raise Exception("Invalid YouTube or direct media URL")
+            existing = db.query(Video).filter(Video.youtube_id == media_id).first()
             if existing: video = existing
             else:
+                thumb = "" if is_direct_media_url(contrib.suggested_url) else f"https://img.youtube.com/vi/{media_id}/hqdefault.jpg"
                 video = Video(
-                    youtube_id=yt_id,
+                    youtube_id=media_id,
                     url=contrib.suggested_url,
                     title=contrib.suggested_title or "Unknown Title",
-                    thumbnail_url=f"https://img.youtube.com/vi/{yt_id}/hqdefault.jpg",
+                    thumbnail_url=thumb,
                     members=ensure_list(contrib.suggested_members),
                     angle=contrib.suggested_angle or "Unknown",
                     duration=contrib.suggested_duration if contrib.suggested_duration is not None else 9999.0,

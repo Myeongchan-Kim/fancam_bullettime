@@ -4,11 +4,37 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload, joinedload
 
 from ...models.models import Video, Concert, ConcertSetlist
-from ...schemas.schemas import ConcertBase
+from ...schemas.schemas import ConcertBase, ConcertCreate
 from ...db import get_db
 from .utils import verify_admin
 
 router = APIRouter(prefix="/api", tags=["concerts"])
+
+@router.post("/admin/concerts", response_model=ConcertBase)
+def create_concert(concert_in: ConcertCreate, db: Session = Depends(get_db), admin: bool = Depends(verify_admin)):
+    """Create a new concert/event (idempotent on date + city + venue)."""
+    existing = db.query(Concert).options(
+        selectinload(Concert.setlist).joinedload(ConcertSetlist.song)
+    ).filter(
+        Concert.date == concert_in.date,
+        func.lower(Concert.city) == concert_in.city.strip().lower(),
+        func.lower(Concert.venue) == concert_in.venue.strip().lower(),
+    ).first()
+    if existing:
+        existing.video_count = db.query(func.count(Video.id)).filter(Video.concert_id == existing.id).scalar() or 0
+        return existing
+
+    new_concert = Concert(
+        date=concert_in.date,
+        city=concert_in.city.strip(),
+        country=concert_in.country.strip(),
+        venue=concert_in.venue.strip(),
+    )
+    db.add(new_concert)
+    db.commit()
+    db.refresh(new_concert)
+    new_concert.video_count = 0
+    return new_concert
 
 @router.get("/concerts", response_model=List[ConcertBase])
 def get_concerts(response: Response, db: Session = Depends(get_db)):

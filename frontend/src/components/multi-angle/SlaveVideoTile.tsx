@@ -1,8 +1,9 @@
 import React from 'react';
-import YouTube, { YouTubeEvent, YouTubeProps } from 'react-youtube';
+import { YouTubeEvent, YouTubeProps } from 'react-youtube';
 import { Link } from 'react-router-dom';
 import { Maximize2, ExternalLink } from 'lucide-react';
 import { Video } from '../../types';
+import UnifiedVideoPlayer from '../UnifiedVideoPlayer';
 
 interface SlaveVideoTileProps {
   video: Video;
@@ -30,9 +31,10 @@ export const SlaveVideoTile: React.FC<SlaveVideoTileProps> = ({
       className={`${aspectClass} relative bg-black w-full group/tile`}
       onClick={() => setIsTouchActive((prev) => !prev)}
     >
-      <YouTube
+      <UnifiedVideoPlayer
         key={`slave-${video.id}`}
         videoId={video.youtube_id}
+        videoUrl={video.url}
         opts={opts}
         onReady={(e) => onReady(e, video.id)}
         className="w-full h-full absolute inset-0 pointer-events-none"
