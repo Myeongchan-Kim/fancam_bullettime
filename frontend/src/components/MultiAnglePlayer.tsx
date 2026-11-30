@@ -164,6 +164,29 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
     }
   }, [videos, masterId, initialTime, isPlaying]);
 
+  // Per-video 90° rotation state (fixes sideways-uploaded 4K vertical fancams / "눕캠")
+  const [videoRotations, setVideoRotations] = useState<Record<number, 0 | 90 | 180 | 270>>(() => {
+    try {
+      const saved = localStorage.getItem('video_rotations_v1');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const rotateVideo = useCallback((vid: number) => {
+    setVideoRotations(prev => {
+      const nextDeg = (((prev[vid] || 0) + 90) % 360) as 0 | 90 | 180 | 270;
+      const updated = { ...prev, [vid]: nextDeg };
+      try {
+        localStorage.setItem('video_rotations_v1', JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
+  }, []);
+
   const masterVideo: Video | undefined =
     videos.find(v => v.id === masterId && !v.is_unavailable) ||
     videos.find(v => !v.is_unavailable) ||
@@ -178,11 +201,20 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
       return isVideoActiveAtConcertTime(v, currentConcertTime, 15);
     });
 
-    // Sort to prioritize shorter, specific fancams over massive full concerts if they overlap
+    // Prioritize full single-song fancams (90s..450s) for large top-row mosaic slots,
+    // then full concerts (>450s), then short clips (<90s) in lower rows.
+    const tier = (v: Video) => {
+      const d = v.duration && v.duration > 0 ? v.duration : 180;
+      if (d >= 90 && d <= 450) return 0;
+      if (d > 450) return 1;
+      return 2;
+    };
     return filtered.sort((a, b) => {
-      const durA = (a.duration && a.duration > 0) ? a.duration : 9999;
-      const durB = (b.duration && b.duration > 0) ? b.duration : 9999;
-      return durA - durB;
+      const tDiff = tier(a) - tier(b);
+      if (tDiff !== 0) return tDiff;
+      const vDiff = (b.view_count || 0) - (a.view_count || 0);
+      if (vDiff !== 0) return vDiff;
+      return (b.duration || 0) - (a.duration || 0);
     });
   }, [videos, masterId, currentConcertTime, masterVideo]);
 
@@ -919,6 +951,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       videoId={masterVideo.youtube_id}
                       videoUrl={masterVideo.url}
                       opts={optsMaster}
+                      rotation={videoRotations[masterVideo.id] || 0}
                       onReady={(e) => handleReady(e, masterVideo.id)}
                       onPlay={handlePlay}
                       onPause={handlePause}
@@ -941,6 +974,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         videoId={masterVideo.youtube_id}
                         videoUrl={masterVideo.url}
                         opts={optsMaster}
+                        rotation={videoRotations[masterVideo.id] || 0}
                         onReady={(e) => handleReady(e, masterVideo.id)}
                         onPlay={handlePlay}
                         onPause={handlePause}
@@ -956,6 +990,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       opts={getSlaveOpts(video)}
                       onReady={handleReady}
                       onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                       aspectClass="aspect-video"
                     />
                   ))}
@@ -1002,6 +1038,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           videoId={masterVideo.youtube_id}
                           videoUrl={masterVideo.url}
                           opts={optsMaster}
+                          rotation={videoRotations[masterVideo.id] || 0}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
                           onPause={handlePause}
@@ -1019,6 +1056,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(horizontalSlaves[0])}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-video"
                         />
                         <div className="flex flex-col gap-0.5 w-full h-full bg-slate-950">
@@ -1029,6 +1068,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                               opts={getSlaveOpts(video)}
                               onReady={handleReady}
                               onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                               aspectClass="aspect-video flex-1"
                               compact
                             />
@@ -1043,6 +1084,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(video)}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-video"
                         />
                       ))
@@ -1054,6 +1097,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(verticalSlaves[0])}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-[9/16]"
                           compact
                           badgeText="MASTER"
@@ -1064,6 +1109,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(horizontalSlaves[0])}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-video"
                         />
                       </>
@@ -1074,6 +1121,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(horizontalSlaves[0])}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-video"
                       />
                     ) : (
@@ -1084,6 +1133,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(video)}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-[9/16]"
                           compact
                           badgeText="MASTER"
@@ -1093,37 +1144,79 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                   </div>
 
                   {extraHorizontals.length > 0 && (
-                    <div className={`grid ${extraHorizontals.length <= 2 ? 'grid-cols-2' : extraHorizontals.length === 3 ? 'grid-cols-3' : 'grid-cols-4'} gap-0.5 w-full bg-slate-950`}>
-                      {extraHorizontals.map(video => (
-                        <SlaveVideoTile
-                          key={`desktop-vmaster-extra-h-${video.id}`}
-                          video={video}
-                          opts={getSlaveOpts(video)}
-                          onReady={handleReady}
-                          onSelectMaster={setAsMaster}
-                          aspectClass="aspect-video"
-                          compact
-                          badgeText="SET MASTER"
-                        />
-                      ))}
-                    </div>
+                    <>
+                      <div className="grid grid-cols-2 gap-0.5 w-full bg-slate-950">
+                        {extraHorizontals.slice(0, 2).map(video => (
+                          <SlaveVideoTile
+                            key={`desktop-vmaster-extra-h-lg-${video.id}`}
+                            video={video}
+                            opts={getSlaveOpts(video)}
+                            onReady={handleReady}
+                            onSelectMaster={setAsMaster}
+                            rotations={videoRotations}
+                            onRotate={rotateVideo}
+                            aspectClass="aspect-video"
+                            badgeText="SET MASTER"
+                          />
+                        ))}
+                      </div>
+                      {extraHorizontals.length > 2 && (
+                        <div className={`grid ${extraHorizontals.length <= 5 ? 'grid-cols-3' : 'grid-cols-4'} gap-0.5 w-full bg-slate-950`}>
+                          {extraHorizontals.slice(2).map(video => (
+                            <SlaveVideoTile
+                              key={`desktop-vmaster-extra-h-${video.id}`}
+                              video={video}
+                              opts={getSlaveOpts(video)}
+                              onReady={handleReady}
+                              onSelectMaster={setAsMaster}
+                              rotations={videoRotations}
+                              onRotate={rotateVideo}
+                              aspectClass="aspect-video"
+                              compact
+                              badgeText="SET MASTER"
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
 
                   {extraVerticals.length > 0 && (
-                    <div className={`grid ${extraVerticals.length <= 3 ? 'grid-cols-3' : 'grid-cols-4'} gap-0.5 w-full bg-slate-950`}>
-                      {extraVerticals.map(video => (
-                        <SlaveVideoTile
-                          key={`desktop-vmaster-extra-v-${video.id}`}
-                          video={video}
-                          opts={getSlaveOpts(video)}
-                          onReady={handleReady}
-                          onSelectMaster={setAsMaster}
-                          aspectClass="aspect-[9/16]"
-                          compact
-                          badgeText="SET MASTER"
-                        />
-                      ))}
-                    </div>
+                    <>
+                      <div className="grid grid-cols-3 gap-0.5 w-full bg-slate-950">
+                        {extraVerticals.slice(0, 3).map(video => (
+                          <SlaveVideoTile
+                            key={`desktop-vmaster-extra-v-lg-${video.id}`}
+                            video={video}
+                            opts={getSlaveOpts(video)}
+                            onReady={handleReady}
+                            onSelectMaster={setAsMaster}
+                            rotations={videoRotations}
+                            onRotate={rotateVideo}
+                            aspectClass="aspect-[9/16]"
+                            badgeText="SET MASTER"
+                          />
+                        ))}
+                      </div>
+                      {extraVerticals.length > 3 && (
+                        <div className="grid grid-cols-4 gap-0.5 w-full bg-slate-950">
+                          {extraVerticals.slice(3).map(video => (
+                            <SlaveVideoTile
+                              key={`desktop-vmaster-extra-v-${video.id}`}
+                              video={video}
+                              opts={getSlaveOpts(video)}
+                              onReady={handleReady}
+                              onSelectMaster={setAsMaster}
+                              rotations={videoRotations}
+                              onRotate={rotateVideo}
+                              aspectClass="aspect-[9/16]"
+                              compact
+                              badgeText="SET MASTER"
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               );
@@ -1168,6 +1261,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           videoId={masterVideo.youtube_id}
                           videoUrl={masterVideo.url}
                           opts={optsMaster}
+                          rotation={videoRotations[masterVideo.id] || 0}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
                           onPause={handlePause}
@@ -1184,6 +1278,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       opts={getSlaveOpts(verticalSlaves[0])}
                       onReady={handleReady}
                       onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                       aspectClass="aspect-[9/16]"
                       compact
                       badgeText="MASTER"
@@ -1199,6 +1295,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                             opts={getSlaveOpts(video)}
                             onReady={handleReady}
                             onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                             aspectClass="aspect-video flex-1"
                             compact
                           />
@@ -1211,6 +1309,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(verticalSlaves[1])}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-[9/16]"
                         compact
                         badgeText="MASTER"
@@ -1222,46 +1322,90 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(horizontalSlaves[0])}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-video"
                         compact
                       />
                     ) : null}
                   </div>
 
-                  {/* Extra Horizontal Slaves below top row */}
+                  {/* Extra Horizontal Slaves below top row (largest on top: 2-col -> 3/4-col) */}
                   {extraHorizontals.length > 0 && (
-                    <div className={`grid ${extraHorizontals.length === 1 ? 'grid-cols-2' : extraHorizontals.length === 2 ? 'grid-cols-2' : extraHorizontals.length === 3 ? 'grid-cols-3' : 'grid-cols-4'} gap-0.5 w-full bg-slate-950`}>
-                      {extraHorizontals.map(video => (
-                        <SlaveVideoTile
-                          key={`desktop-slave-extra-h-${video.id}`}
-                          video={video}
-                          opts={getSlaveOpts(video)}
-                          onReady={handleReady}
-                          onSelectMaster={setAsMaster}
-                          aspectClass="aspect-video"
-                          compact
-                          badgeText="SET MASTER"
-                        />
-                      ))}
-                    </div>
+                    <>
+                      <div className="grid grid-cols-2 gap-0.5 w-full bg-slate-950">
+                        {extraHorizontals.slice(0, 2).map(video => (
+                          <SlaveVideoTile
+                            key={`desktop-slave-extra-h-lg-${video.id}`}
+                            video={video}
+                            opts={getSlaveOpts(video)}
+                            onReady={handleReady}
+                            onSelectMaster={setAsMaster}
+                            rotations={videoRotations}
+                            onRotate={rotateVideo}
+                            aspectClass="aspect-video"
+                            badgeText="SET MASTER"
+                          />
+                        ))}
+                      </div>
+                      {extraHorizontals.length > 2 && (
+                        <div className={`grid ${extraHorizontals.length <= 5 ? 'grid-cols-3' : 'grid-cols-4'} gap-0.5 w-full bg-slate-950`}>
+                          {extraHorizontals.slice(2).map(video => (
+                            <SlaveVideoTile
+                              key={`desktop-slave-extra-h-${video.id}`}
+                              video={video}
+                              opts={getSlaveOpts(video)}
+                              onReady={handleReady}
+                              onSelectMaster={setAsMaster}
+                              rotations={videoRotations}
+                              onRotate={rotateVideo}
+                              aspectClass="aspect-video"
+                              compact
+                              badgeText="SET MASTER"
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
 
-                  {/* Extra Vertical Slaves below top row */}
+                  {/* Extra Vertical Slaves below top row (largest on top: 3-col -> 4-col) */}
                   {extraVerticals.length > 0 && (
-                    <div className={`grid ${extraVerticals.length <= 3 ? 'grid-cols-3' : 'grid-cols-4'} gap-0.5 w-full bg-slate-950`}>
-                      {extraVerticals.map(video => (
-                        <SlaveVideoTile
-                          key={`desktop-slave-extra-v-${video.id}`}
-                          video={video}
-                          opts={getSlaveOpts(video)}
-                          onReady={handleReady}
-                          onSelectMaster={setAsMaster}
-                          aspectClass="aspect-[9/16]"
-                          compact
-                          badgeText="SET MASTER"
-                        />
-                      ))}
-                    </div>
+                    <>
+                      <div className="grid grid-cols-3 gap-0.5 w-full bg-slate-950">
+                        {extraVerticals.slice(0, 3).map(video => (
+                          <SlaveVideoTile
+                            key={`desktop-slave-extra-v-lg-${video.id}`}
+                            video={video}
+                            opts={getSlaveOpts(video)}
+                            onReady={handleReady}
+                            onSelectMaster={setAsMaster}
+                            rotations={videoRotations}
+                            onRotate={rotateVideo}
+                            aspectClass="aspect-[9/16]"
+                            badgeText="SET MASTER"
+                          />
+                        ))}
+                      </div>
+                      {extraVerticals.length > 3 && (
+                        <div className="grid grid-cols-4 gap-0.5 w-full bg-slate-950">
+                          {extraVerticals.slice(3).map(video => (
+                            <SlaveVideoTile
+                              key={`desktop-slave-extra-v-${video.id}`}
+                              video={video}
+                              opts={getSlaveOpts(video)}
+                              onReady={handleReady}
+                              onSelectMaster={setAsMaster}
+                              rotations={videoRotations}
+                              onRotate={rotateVideo}
+                              aspectClass="aspect-[9/16]"
+                              compact
+                              badgeText="SET MASTER"
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               );
@@ -1279,6 +1423,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         videoId={masterVideo.youtube_id}
                         videoUrl={masterVideo.url}
                         opts={optsMaster}
+                        rotation={videoRotations[masterVideo.id] || 0}
                         onReady={(e) => handleReady(e, masterVideo.id)}
                         onPlay={handlePlay}
                         onPause={handlePause}
@@ -1297,6 +1442,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(activeSlaveVideos[0])}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-video h-full"
                       />
                     ) : (
@@ -1309,6 +1456,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                             opts={getSlaveOpts(video)}
                             onReady={handleReady}
                             onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                             aspectClass="aspect-video flex-1"
                             compact
                           />
@@ -1328,6 +1477,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(video)}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-video"
                         compact
                         badgeText="SET MASTER"
@@ -1360,6 +1511,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           videoId={masterVideo.youtube_id}
                           videoUrl={masterVideo.url}
                           opts={optsMaster}
+                          rotation={videoRotations[masterVideo.id] || 0}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
                           onPause={handlePause}
@@ -1475,6 +1627,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       videoId={video.youtube_id}
                       videoUrl={video.url}
                       opts={tile.isMaster ? optsMaster : getSlaveOpts(video)}
+                      rotation={videoRotations[video.id] || 0}
                       onReady={(e) => handleReady(e, video.id)}
                       onPlay={tile.isMaster ? handlePlay : undefined}
                       onPause={tile.isMaster ? handlePause : undefined}

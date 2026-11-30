@@ -26,6 +26,8 @@ export interface Concert {
   city: string;
   country: string;
   venue: string;
+  artist?: string;
+  thumbnail_url?: string | null;
   video_count?: number;
   setlist?: ConcertSetlist[];
 }

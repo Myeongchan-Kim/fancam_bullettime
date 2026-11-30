@@ -1,10 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
 import { Song, Concert } from '../types';
-import { MapPin, History, Clock, Save, Send } from 'lucide-react';
+import { MapPin, History, Clock, Save, Send, ChevronDown, Check } from 'lucide-react';
 import { API_BASE_URL } from '../constants';
 import { getStoredAdminKey } from '../context/AuthContext';
 import ConcertTimelineModal from './ConcertTimelineModal';
+
+const ARTIST_BADGE_STYLES: Record<string, string> = {
+  aespa: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
+  TWICE: 'bg-twice-magenta/20 text-twice-apricot border-twice-magenta/40',
+  IVE: 'bg-sky-500/20 text-sky-300 border-sky-400/40',
+  'LE SSERAFIM': 'bg-indigo-500/20 text-indigo-300 border-indigo-400/40',
+  BLACKPINK: 'bg-pink-500/20 text-pink-300 border-pink-400/40',
+  NewJeans: 'bg-blue-500/20 text-blue-300 border-blue-400/40',
+};
+
+function getArtistBadgeClass(artist?: string): string {
+  return ARTIST_BADGE_STYLES[artist || 'TWICE'] || 'bg-slate-700/60 text-gray-200 border-slate-500/40';
+}
+
+function getArtistInitials(artist?: string): string {
+  const a = (artist || 'TWICE').trim();
+  if (a.toLowerCase() === 'aespa') return 'æ';
+  return a.slice(0, 2).toUpperCase();
+}
 
 interface SetlistSliderProps {
   songs: Song[];
@@ -26,7 +45,28 @@ const SetlistSlider: React.FC<SetlistSliderProps> = ({
   onChange 
 }) => {
   const [showTimeline, setShowTimeline] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [artistFilter, setArtistFilter] = useState<string>('ALL');
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
   const adminKey = getStoredAdminKey();
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const availableArtists = useMemo(() => {
+    const set = new Set<string>();
+    concerts.forEach(c => {
+      if (c.city !== 'Other') set.add(c.artist || 'TWICE');
+    });
+    return ['ALL', ...Array.from(set)];
+  }, [concerts]);
 
   const activeConcert = concerts.find(c => c.id.toString() === selectedConcert);
   const hasCustomSetlist = activeConcert && activeConcert.setlist && activeConcert.setlist.length > 0;
@@ -140,61 +180,217 @@ const SetlistSlider: React.FC<SetlistSliderProps> = ({
   const now = new Date();
   now.setHours(0, 0, 0, 0);
 
+  const matchesArtist = (c: Concert) => artistFilter === 'ALL' || (c.artist || 'TWICE') === artistFilter;
+
   const pastConcerts = concerts
-    .filter(c => c.city !== 'Other' && c.date && new Date(c.date) <= now)
+    .filter(c => c.city !== 'Other' && c.date && new Date(c.date) <= now && matchesArtist(c))
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     
   const futureConcerts = concerts
-    .filter(c => c.city !== 'Other' && c.date && new Date(c.date) > now)
+    .filter(c => c.city !== 'Other' && c.date && new Date(c.date) > now && matchesArtist(c))
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   const otherConcert = concerts.find(c => c.city === 'Other');
+  const totalVideoCount = concerts.reduce((acc, c) => acc + (c.video_count || 0), 0);
 
   return (
-    <div className="w-full bg-slate-900/60 border-y border-slate-800/50 backdrop-blur-md p-8 relative overflow-hidden group">
+    <div className="w-full bg-slate-900/60 border-y border-slate-800/50 backdrop-blur-md p-8 relative overflow-visible group">
       <div className="max-w-5xl mx-auto space-y-10">
-        <div className="flex justify-between items-end border-b border-white/5 pb-4">
-          <div className="flex gap-12 items-end">
-            <div className="space-y-1 min-w-[200px]">
+        <div className="flex flex-wrap justify-between items-end border-b border-white/5 pb-4 gap-4">
+          <div className="flex flex-wrap gap-8 items-end">
+            <div className="space-y-1 min-w-[280px] sm:min-w-[340px]" ref={dropdownRef}>
               <span className="text-[10px] font-black uppercase tracking-[0.3em] text-twice-apricot drop-shadow-[0_0_5px_rgba(255,179,92,0.4)] flex items-center gap-2">
-                <MapPin className="h-3 w-3" /> Venue & City
+                <MapPin className="h-3 w-3" /> Artist & Event
               </span>
-              <div className="flex items-center gap-2">
-                <div className="relative group/select flex-1">
-                  <select 
-                    className="w-full bg-slate-800/80 border border-slate-700/50 rounded-xl px-4 py-2.5 text-xs focus:ring-2 focus:ring-twice-magenta outline-none transition-all appearance-none cursor-pointer text-white font-black italic uppercase tracking-tighter"
-                    value={selectedConcert}
-                    onChange={(e) => onConcertChange(e.target.value)}
-                  >
-                    <option value="">ALL CONCERTS ({concerts.reduce((acc, c) => acc + (c.video_count || 0), 0)})</option>
-                    {pastConcerts.map(c => {
-                      const hasTimeline = c.setlist && c.setlist.length > 0;
-                      return (
-                        <option key={c.id} value={c.id} className={`bg-slate-900 font-bold ${hasTimeline ? 'text-twice-magenta' : ''}`}>
-                          {hasTimeline ? '✨ ' : ''}{c.city.toUpperCase()} ({c.video_count || 0}) - {new Date(c.date).toLocaleDateString()} {hasTimeline ? '(TIMELINE)' : ''}
-                        </option>
-                      );
-                    })}
-                    {otherConcert && (
-                      <option value={otherConcert.id} className="bg-slate-900 text-twice-apricot font-black">
-                        OTHER CONTENT / VLOGS ({otherConcert.video_count || 0})
-                      </option>
-                    )}
-                    {futureConcerts.length > 0 && (
-                      <>
-                        <option disabled className="bg-slate-950 text-gray-600 text-center">────────── UPCOMING ──────────</option>
-                        {futureConcerts.map(c => (
-                          <option key={c.id} value={c.id} className="bg-slate-900 opacity-50 italic">
-                            {c.city.toUpperCase()} ({c.video_count || 0}) - {new Date(c.date).toLocaleDateString()}
-                          </option>
+              <div className="flex items-center gap-2 relative">
+                <button
+                  type="button"
+                  onClick={() => setDropdownOpen(prev => !prev)}
+                  className="flex-1 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/70 hover:border-twice-magenta/50 rounded-xl px-3 py-2 text-xs transition-all flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  {activeConcert ? (
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {activeConcert.thumbnail_url ? (
+                        <img
+                          src={activeConcert.thumbnail_url}
+                          alt={activeConcert.artist || 'Artist'}
+                          className="w-7 h-7 rounded-lg object-cover border border-white/15 flex-shrink-0"
+                        />
+                      ) : (
+                        <span className={`w-7 h-7 rounded-lg border flex items-center justify-center text-[10px] font-black flex-shrink-0 ${getArtistBadgeClass(activeConcert.artist)}`}>
+                          {getArtistInitials(activeConcert.artist)}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase border ${getArtistBadgeClass(activeConcert.artist)}`}>
+                            {activeConcert.artist || 'TWICE'}
+                          </span>
+                          <span className="text-white font-black uppercase tracking-tight truncate">
+                            {activeConcert.city} ({activeConcert.video_count || 0})
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-gray-400 truncate">
+                          {new Date(activeConcert.date).toLocaleDateString()} · {activeConcert.venue}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-twice-magenta/30 to-purple-500/30 border border-white/15 flex items-center justify-center text-[10px] font-black text-white">
+                        ALL
+                      </span>
+                      <span className="text-white font-black italic uppercase tracking-tight">
+                        ALL EVENTS ({totalVideoCount})
+                      </span>
+                    </div>
+                  )}
+                  <ChevronDown className={`h-4 w-4 text-gray-400 flex-shrink-0 transition-transform ${dropdownOpen ? 'rotate-180 text-twice-magenta' : ''}`} />
+                </button>
+
+                {dropdownOpen && (
+                  <div className="absolute left-0 top-full mt-2 w-[340px] sm:w-[420px] max-h-[420px] flex flex-col bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 rounded-2xl shadow-2xl z-50 overflow-hidden">
+                    {availableArtists.length > 2 && (
+                      <div className="flex items-center gap-1.5 p-2.5 border-b border-slate-800 bg-slate-900/80 overflow-x-auto">
+                        {availableArtists.map(art => (
+                          <button
+                            key={art}
+                            type="button"
+                            onClick={() => setArtistFilter(art)}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all border flex-shrink-0 cursor-pointer ${
+                              artistFilter === art
+                                ? 'bg-twice-magenta text-white border-twice-magenta shadow-sm'
+                                : 'bg-slate-800/80 text-gray-400 border-slate-700 hover:text-white'
+                            }`}
+                          >
+                            {art}
+                          </button>
                         ))}
-                      </>
+                      </div>
                     )}
-                  </select>
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-white/20 group-hover/select:text-twice-magenta transition-colors">
-                    <div className="w-1.5 h-1.5 border-r-2 border-b-2 border-current rotate-45"></div>
+
+                    <div className="overflow-y-auto divide-y divide-slate-800/60">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onConcertChange('');
+                          setDropdownOpen(false);
+                        }}
+                        className={`w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-slate-800/70 transition-colors cursor-pointer ${
+                          !selectedConcert ? 'bg-twice-magenta/10' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-twice-magenta/30 to-purple-500/30 border border-white/15 flex items-center justify-center text-[10px] font-black text-white">
+                            ALL
+                          </span>
+                          <div>
+                            <div className="text-xs font-black text-white uppercase">ALL EVENTS</div>
+                            <div className="text-[10px] text-gray-400">{totalVideoCount} videos across all artists</div>
+                          </div>
+                        </div>
+                        {!selectedConcert && <Check className="h-4 w-4 text-twice-magenta" />}
+                      </button>
+
+                      {pastConcerts.map(c => {
+                        const hasTimeline = c.setlist && c.setlist.length > 0;
+                        const isSelected = c.id.toString() === selectedConcert;
+                        const artistName = c.artist || 'TWICE';
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              onConcertChange(c.id.toString());
+                              setDropdownOpen(false);
+                            }}
+                            className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-800/70 transition-colors cursor-pointer ${
+                              isSelected ? 'bg-twice-magenta/15' : ''
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {c.thumbnail_url ? (
+                                <img
+                                  src={c.thumbnail_url}
+                                  alt={artistName}
+                                  className="w-9 h-9 rounded-lg object-cover border border-white/15 flex-shrink-0 bg-slate-900"
+                                />
+                              ) : (
+                                <span className={`w-9 h-9 rounded-lg border flex items-center justify-center text-xs font-black flex-shrink-0 ${getArtistBadgeClass(artistName)}`}>
+                                  {getArtistInitials(artistName)}
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase border ${getArtistBadgeClass(artistName)}`}>
+                                    {artistName}
+                                  </span>
+                                  <span className="text-xs font-black text-white uppercase tracking-tight">
+                                    {c.city}
+                                  </span>
+                                  <span className="text-[10px] font-bold text-gray-400">
+                                    ({c.video_count || 0})
+                                  </span>
+                                  {hasTimeline && (
+                                    <span className="px-1.5 py-0.5 rounded bg-twice-magenta/20 text-twice-magenta border border-twice-magenta/30 text-[8px] font-black uppercase tracking-wider">
+                                      TIMELINE
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-gray-400 truncate mt-0.5">
+                                  {new Date(c.date).toLocaleDateString()} · {c.venue}
+                                </div>
+                              </div>
+                            </div>
+                            {isSelected && <Check className="h-4 w-4 text-twice-magenta flex-shrink-0" />}
+                          </button>
+                        );
+                      })}
+
+                      {otherConcert && artistFilter === 'ALL' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onConcertChange(otherConcert.id.toString());
+                            setDropdownOpen(false);
+                          }}
+                          className="w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-slate-800/70 transition-colors cursor-pointer"
+                        >
+                          <span className="text-xs font-black text-twice-apricot uppercase">
+                            OTHER CONTENT / VLOGS ({otherConcert.video_count || 0})
+                          </span>
+                        </button>
+                      )}
+
+                      {futureConcerts.length > 0 && (
+                        <>
+                          <div className="px-3 py-1.5 text-[9px] font-black text-gray-500 uppercase tracking-widest bg-slate-900/90 text-center">
+                            Upcoming
+                          </div>
+                          {futureConcerts.map(c => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                onConcertChange(c.id.toString());
+                                setDropdownOpen(false);
+                              }}
+                              className="w-full px-3 py-2 flex items-center gap-2.5 text-left opacity-60 hover:opacity-100 hover:bg-slate-800/70 transition-all cursor-pointer"
+                            >
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase border ${getArtistBadgeClass(c.artist)}`}>
+                                {c.artist || 'TWICE'}
+                              </span>
+                              <span className="text-xs font-bold text-gray-300 uppercase">
+                                {c.city} ({c.video_count || 0}) - {new Date(c.date).toLocaleDateString()}
+                              </span>
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
+
                 {activeConcert && activeConcert.setlist && activeConcert.setlist.length > 0 && (
                   <button 
                     onClick={() => setShowTimeline(true)}

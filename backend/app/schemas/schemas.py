@@ -42,6 +42,8 @@ class ConcertBase(BaseModel):
     city: str
     country: str
     venue: str
+    artist: Optional[str] = "TWICE"
+    thumbnail_url: Optional[str] = None
     video_count: int = 0
     setlist: List[ConcertSetlistBase] = []
 
