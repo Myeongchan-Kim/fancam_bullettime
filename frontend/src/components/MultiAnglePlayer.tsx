@@ -239,21 +239,21 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
     [videoCrops, getEffectiveRotation]
   );
 
-  // Desktop concurrent live angle cap (default ALL = 99; per-viewport density is capped via large 2-col H / 3-col 82vh V rows)
+  // Desktop concurrent live angle cap (default 20; presets: 6 | 12 | 16 | 20 | ALL)
   const [desktopMaxAngles, setDesktopMaxAngles] = useState<number>(() => {
     try {
-      const saved = localStorage.getItem('desktop_max_angles_v2');
-      const parsed = saved ? parseInt(saved, 10) : 99;
-      return [4, 6, 9, 99].includes(parsed) ? parsed : 99;
+      const saved = localStorage.getItem('desktop_max_angles_v3');
+      const parsed = saved ? parseInt(saved, 10) : 20;
+      return [6, 12, 16, 20, 99].includes(parsed) ? parsed : 20;
     } catch {
-      return 99;
+      return 20;
     }
   });
 
   const updateDesktopMaxAngles = useCallback((cap: number) => {
     setDesktopMaxAngles(cap);
     try {
-      localStorage.setItem('desktop_max_angles_v2', String(cap));
+      localStorage.setItem('desktop_max_angles_v3', String(cap));
     } catch {
       // Ignore storage errors
     }
@@ -1013,9 +1013,10 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                 {1 + visibleDesktopSlaves.length}/{1 + activeSlaveVideos.length}
               </span>
               {[
-                { cap: 4, label: '4' },
                 { cap: 6, label: '6' },
-                { cap: 9, label: '9' },
+                { cap: 12, label: '12' },
+                { cap: 16, label: '16' },
+                { cap: 20, label: '20' },
                 { cap: 99, label: 'ALL' },
               ].map(({ cap, label }) => (
                 <button
@@ -1169,7 +1170,14 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
 
             const renderStandbyStrip = () => {
               if (standbyDesktopSlaves.length === 0) return null;
-              const nextCap = desktopMaxAngles < 6 ? 6 : desktopMaxAngles < 9 ? 9 : 99;
+              const nextCap =
+                desktopMaxAngles < 12
+                  ? 12
+                  : desktopMaxAngles < 16
+                    ? 16
+                    : desktopMaxAngles < 20
+                      ? 20
+                      : 99;
               return (
                 <div className="w-full bg-slate-950 border-t border-slate-800/80 px-3 py-2.5">
                   <div className="flex items-center justify-between gap-2 mb-2">
