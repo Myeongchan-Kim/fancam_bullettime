@@ -7,6 +7,7 @@ import {
   getMobileLiveSlaveIds,
   getAdaptiveMobileSlaveCap,
   getDesktopGridColumns,
+  getDefaultVideoRotation,
   packDesktopExtraRows,
 } from './tilePacker';
 import { Video } from '../types';
@@ -384,6 +385,36 @@ describe('tilePacker', () => {
       expect(rows[3].items.length).toBe(1);
       expect(rows[3].hasTrailingSpacer).toBe(true);
       expect(rows[3].totalUnits).toBe(4 * 81);
+    });
+  });
+
+  describe('getDefaultVideoRotation', () => {
+    it('auto-rotates sideways-uploaded 16:9 4K vertical fancams ("세로직캠"/"눕캠") by 90°', () => {
+      const sideways = createMockVideo(2390, {
+        title: '261128 에스파 카리나 KISS N TELL 세로직캠 @에스파 팬미팅',
+        width: 3840,
+        height: 2160,
+        aspect_ratio: 1.7778,
+        is_shorts: false,
+      });
+      const nativeVertical = createMockVideo(2391, {
+        title: '261128 에스파 카리나 KISS N TELL 세로직캠',
+        width: 2160,
+        height: 3840,
+        aspect_ratio: 0.5625,
+        is_shorts: false,
+      });
+      const normalHorizontal = createMockVideo(2381, {
+        title: '261128 에스파 카리나 KISS N TELL 직캠 4K60p',
+        width: 3840,
+        height: 2160,
+        aspect_ratio: 1.7778,
+        is_shorts: false,
+      });
+
+      expect(getDefaultVideoRotation(sideways)).toBe(90);
+      expect(getDefaultVideoRotation(nativeVertical)).toBe(0);
+      expect(getDefaultVideoRotation(normalHorizontal)).toBe(0);
     });
   });
 });

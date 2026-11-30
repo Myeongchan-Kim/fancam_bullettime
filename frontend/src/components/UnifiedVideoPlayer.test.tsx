@@ -70,16 +70,18 @@ describe('UnifiedVideoPlayer direct MP4 & YouTube adapter', () => {
     expect(mockVideoEl.muted).toBe(true);
   });
 
-  it('applies CSS rotation transform when rotation prop is 90 or 270', () => {
+  it('applies exact-fit zero-crop CSS rotation transform when rotation prop is 90 or 270', () => {
     const html = renderToStaticMarkup(
       <UnifiedVideoPlayer
-        videoId="mp4_rotated"
-        videoUrl="https://www.kgirls.net/files/attach/images/test.mp4"
+        videoId="8DpVi4Xw1l0"
+        videoUrl="https://www.youtube.com/watch?v=8DpVi4Xw1l0"
         rotation={90}
         className="w-full h-full"
       />
     );
     expect(html).toContain('rotate(90deg)');
+    expect(html).toContain('177.78%');
+    expect(html).toContain('56.25%');
   });
 
   it('applies 9:16 pillarbox crop styling when cropVertical is enabled', () => {
