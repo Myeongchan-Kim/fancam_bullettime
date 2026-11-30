@@ -4,7 +4,7 @@ import { Maximize2, ExternalLink, Volume2, VolumeX, Sparkles, Play, Monitor } fr
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Video } from '../types';
 import { getMasterConcertTime, getLocalVideoTime, isVideoActiveAtConcertTime, evaluateSlaveSyncAction } from '../utils/timelineSync';
-import { packMobileTiles, packMobileLiveAndStandbyTiles, isVerticalVideo, getMobileLiveSlaveIds, getAdaptiveMobileSlaveCap, VideoTile } from '../utils/tilePacker';
+import { packMobileTiles, packMobileLiveAndStandbyTiles, packDesktopExtraRows, isVerticalVideo, getMobileLiveSlaveIds, getAdaptiveMobileSlaveCap, VideoTile } from '../utils/tilePacker';
 import { useGlobalAudio } from '../context/AudioContext';
 import { SlaveVideoTile } from './multi-angle/SlaveVideoTile';
 import UnifiedVideoPlayer from './UnifiedVideoPlayer';
@@ -941,6 +941,34 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
             const verticalSlaves = activeSlaveVideos.filter(v => isVerticalVideo(v));
             const horizontalSlaves = activeSlaveVideos.filter(v => !isVerticalVideo(v));
 
+            const renderDesktopExtraRows = (extraH: Video[], extraV: Video[], keyPrefix: string) => {
+              const rows = packDesktopExtraRows(extraH, extraV);
+              if (rows.length === 0) return null;
+              return rows.map((row) => (
+                <div
+                  key={`${keyPrefix}-${row.id}`}
+                  className="grid gap-0.5 w-full bg-slate-950"
+                  style={{ gridTemplateColumns: row.gridTemplateColumns }}
+                >
+                  {row.items.map((item) => (
+                    <SlaveVideoTile
+                      key={`${keyPrefix}-tile-${item.video.id}`}
+                      video={item.video}
+                      opts={getSlaveOpts(item.video)}
+                      onReady={handleReady}
+                      onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
+                      aspectClass={item.isVertical ? 'aspect-[9/16]' : 'aspect-video'}
+                      compact={row.compact}
+                      badgeText="SET MASTER"
+                    />
+                  ))}
+                  {row.hasTrailingSpacer && <div className="bg-slate-950" aria-hidden="true" />}
+                </div>
+              ));
+            };
+
             if (activeSlaveVideos.length === 0) {
               return (
                 /* Standalone Master */
@@ -1143,81 +1171,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                     )}
                   </div>
 
-                  {extraHorizontals.length > 0 && (
-                    <>
-                      <div className="grid grid-cols-2 gap-0.5 w-full bg-slate-950">
-                        {extraHorizontals.slice(0, 2).map(video => (
-                          <SlaveVideoTile
-                            key={`desktop-vmaster-extra-h-lg-${video.id}`}
-                            video={video}
-                            opts={getSlaveOpts(video)}
-                            onReady={handleReady}
-                            onSelectMaster={setAsMaster}
-                            rotations={videoRotations}
-                            onRotate={rotateVideo}
-                            aspectClass="aspect-video"
-                            badgeText="SET MASTER"
-                          />
-                        ))}
-                      </div>
-                      {extraHorizontals.length > 2 && (
-                        <div className={`grid ${extraHorizontals.length <= 5 ? 'grid-cols-3' : 'grid-cols-4'} gap-0.5 w-full bg-slate-950`}>
-                          {extraHorizontals.slice(2).map(video => (
-                            <SlaveVideoTile
-                              key={`desktop-vmaster-extra-h-${video.id}`}
-                              video={video}
-                              opts={getSlaveOpts(video)}
-                              onReady={handleReady}
-                              onSelectMaster={setAsMaster}
-                              rotations={videoRotations}
-                              onRotate={rotateVideo}
-                              aspectClass="aspect-video"
-                              compact
-                              badgeText="SET MASTER"
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {extraVerticals.length > 0 && (
-                    <>
-                      <div className="grid grid-cols-3 gap-0.5 w-full bg-slate-950">
-                        {extraVerticals.slice(0, 3).map(video => (
-                          <SlaveVideoTile
-                            key={`desktop-vmaster-extra-v-lg-${video.id}`}
-                            video={video}
-                            opts={getSlaveOpts(video)}
-                            onReady={handleReady}
-                            onSelectMaster={setAsMaster}
-                            rotations={videoRotations}
-                            onRotate={rotateVideo}
-                            aspectClass="aspect-[9/16]"
-                            badgeText="SET MASTER"
-                          />
-                        ))}
-                      </div>
-                      {extraVerticals.length > 3 && (
-                        <div className="grid grid-cols-4 gap-0.5 w-full bg-slate-950">
-                          {extraVerticals.slice(3).map(video => (
-                            <SlaveVideoTile
-                              key={`desktop-vmaster-extra-v-${video.id}`}
-                              video={video}
-                              opts={getSlaveOpts(video)}
-                              onReady={handleReady}
-                              onSelectMaster={setAsMaster}
-                              rotations={videoRotations}
-                              onRotate={rotateVideo}
-                              aspectClass="aspect-[9/16]"
-                              compact
-                              badgeText="SET MASTER"
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  )}
+                  {renderDesktopExtraRows(extraHorizontals, extraVerticals, 'desktop-vmaster-extra')}
                 </div>
               );
             }
@@ -1330,83 +1284,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                     ) : null}
                   </div>
 
-                  {/* Extra Horizontal Slaves below top row (largest on top: 2-col -> 3/4-col) */}
-                  {extraHorizontals.length > 0 && (
-                    <>
-                      <div className="grid grid-cols-2 gap-0.5 w-full bg-slate-950">
-                        {extraHorizontals.slice(0, 2).map(video => (
-                          <SlaveVideoTile
-                            key={`desktop-slave-extra-h-lg-${video.id}`}
-                            video={video}
-                            opts={getSlaveOpts(video)}
-                            onReady={handleReady}
-                            onSelectMaster={setAsMaster}
-                            rotations={videoRotations}
-                            onRotate={rotateVideo}
-                            aspectClass="aspect-video"
-                            badgeText="SET MASTER"
-                          />
-                        ))}
-                      </div>
-                      {extraHorizontals.length > 2 && (
-                        <div className={`grid ${extraHorizontals.length <= 5 ? 'grid-cols-3' : 'grid-cols-4'} gap-0.5 w-full bg-slate-950`}>
-                          {extraHorizontals.slice(2).map(video => (
-                            <SlaveVideoTile
-                              key={`desktop-slave-extra-h-${video.id}`}
-                              video={video}
-                              opts={getSlaveOpts(video)}
-                              onReady={handleReady}
-                              onSelectMaster={setAsMaster}
-                              rotations={videoRotations}
-                              onRotate={rotateVideo}
-                              aspectClass="aspect-video"
-                              compact
-                              badgeText="SET MASTER"
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {/* Extra Vertical Slaves below top row (largest on top: 3-col -> 4-col) */}
-                  {extraVerticals.length > 0 && (
-                    <>
-                      <div className="grid grid-cols-3 gap-0.5 w-full bg-slate-950">
-                        {extraVerticals.slice(0, 3).map(video => (
-                          <SlaveVideoTile
-                            key={`desktop-slave-extra-v-lg-${video.id}`}
-                            video={video}
-                            opts={getSlaveOpts(video)}
-                            onReady={handleReady}
-                            onSelectMaster={setAsMaster}
-                            rotations={videoRotations}
-                            onRotate={rotateVideo}
-                            aspectClass="aspect-[9/16]"
-                            badgeText="SET MASTER"
-                          />
-                        ))}
-                      </div>
-                      {extraVerticals.length > 3 && (
-                        <div className="grid grid-cols-4 gap-0.5 w-full bg-slate-950">
-                          {extraVerticals.slice(3).map(video => (
-                            <SlaveVideoTile
-                              key={`desktop-slave-extra-v-${video.id}`}
-                              video={video}
-                              opts={getSlaveOpts(video)}
-                              onReady={handleReady}
-                              onSelectMaster={setAsMaster}
-                              rotations={videoRotations}
-                              onRotate={rotateVideo}
-                              aspectClass="aspect-[9/16]"
-                              compact
-                              badgeText="SET MASTER"
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  )}
+                  {/* Extra Slaves below top row: monotonic largest-to-compact exact-height mixed rows */}
+                  {renderDesktopExtraRows(extraHorizontals, extraVerticals, 'desktop-slave-extra')}
                 </div>
               );
             }
@@ -1467,25 +1346,9 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                   </div>
                 </div>
 
-                {/* Additional Angles (> 2 slaves) tiled seamlessly below in a bottom row */}
-                {activeSlaveVideos.length > 2 && (
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-0.5 w-full bg-slate-950">
-                    {activeSlaveVideos.slice(2).map(video => (
-                      <SlaveVideoTile
-                        key={`desktop-slave-extra-${video.id}`}
-                        video={video}
-                        opts={getSlaveOpts(video)}
-                        onReady={handleReady}
-                        onSelectMaster={setAsMaster}
-                      rotations={videoRotations}
-                      onRotate={rotateVideo}
-                        aspectClass="aspect-video"
-                        compact
-                        badgeText="SET MASTER"
-                      />
-                    ))}
-                  </div>
-                )}
+                {/* Additional Angles (> 2 slaves): monotonic largest-to-compact rows */}
+                {activeSlaveVideos.length > 2 &&
+                  renderDesktopExtraRows(activeSlaveVideos.slice(2), [], 'desktop-slave-extra-pure-h')}
               </div>
             );
           })()}

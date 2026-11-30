@@ -452,5 +452,136 @@ export function packMobileLiveAndStandbyTiles(
   return [...liveGroups, ...standbyGroups];
 }
 
+export interface DesktopMosaicItem {
+  video: Video;
+  isVertical: boolean;
+  unitWeight: number; // 256 for 16:9 horizontal, 81 for 9:16 vertical (exact common height 144)
+}
+
+export interface DesktopMosaicRow {
+  id: string;
+  items: DesktopMosaicItem[];
+  gridTemplateColumns: string;
+  totalUnits: number;
+  relativeHeight: number; // 144 / totalUnits (exact rowHeight / containerWidth)
+  compact: boolean;
+  hasTrailingSpacer: boolean;
+}
+
+const DESKTOP_H_UNIT = 256;
+const DESKTOP_V_UNIT = 81;
+const DESKTOP_COMMON_HEIGHT = 144;
+
+/**
+ * Packs extra desktop slave videos (below the top hero row) into exact-height CSS Grid rows
+ * whose row height is strictly non-increasing from top to bottom.
+ *
+ * Because a 16:9 tile of width 256u and a 9:16 tile of width 81u both have exact height 144u,
+ * mixing horizontal and vertical tiles in a single row produces zero letterboxing and prevents
+ * large vertical tiles from clustering at the bottom below compact horizontal rows.
+ */
+export function packDesktopExtraRows(
+  extraHorizontals: Video[],
+  extraVerticals: Video[]
+): DesktopMosaicRow[] {
+  const rows: DesktopMosaicRow[] = [];
+  let hIdx = 0;
+  let vIdx = 0;
+  let prevTotalUnits = 0;
+
+  while (hIdx < extraHorizontals.length || vIdx < extraVerticals.length) {
+    const rowIndex = rows.length;
+    // Target minimum unit sum per row tier:
+    // Row 0 (Large):   >= 486u (height <= 29.6% W, strictly shorter than ~31% hero row)
+    // Row 1 (Medium):  >= 648u (height <= 22.2% W)
+    // Row 2+ (Compact): >= 890u (height <= 16.2% W)
+    const tierMinUnits = rowIndex === 0 ? 486 : rowIndex === 1 ? 648 : 890;
+    const effectiveMinUnits = Math.max(tierMinUnits, prevTotalUnits);
+
+    // Reserve room for vertical tiles in mixed rows so horizontals & verticals deplete together
+    const remainingV = extraVerticals.length - vIdx;
+    const maxHInRow =
+      remainingV === 0
+        ? rowIndex === 0
+          ? 2
+          : rowIndex === 1
+            ? 3
+            : 4
+        : rowIndex === 0
+          ? 2
+          : rowIndex === 1
+            ? 2
+            : 3;
+
+    const items: DesktopMosaicItem[] = [];
+    let rowUnits = 0;
+    let hCountInRow = 0;
+
+    while (
+      rowUnits < effectiveMinUnits &&
+      (hIdx < extraHorizontals.length || vIdx < extraVerticals.length)
+    ) {
+      const canTakeH = hIdx < extraHorizontals.length && hCountInRow < maxHInRow;
+      const canTakeV = vIdx < extraVerticals.length;
+
+      // Avoid cramming more than 10 pure-vertical tiles into one row
+      if (!canTakeH && items.length >= 10) {
+        break;
+      }
+
+      if (canTakeH && (!canTakeV || rowUnits + DESKTOP_H_UNIT <= effectiveMinUnits + 128)) {
+        items.push({
+          video: extraHorizontals[hIdx++],
+          isVertical: false,
+          unitWeight: DESKTOP_H_UNIT,
+        });
+        rowUnits += DESKTOP_H_UNIT;
+        hCountInRow += 1;
+      } else if (canTakeV) {
+        items.push({
+          video: extraVerticals[vIdx++],
+          isVertical: true,
+          unitWeight: DESKTOP_V_UNIT,
+        });
+        rowUnits += DESKTOP_V_UNIT;
+      } else if (hIdx < extraHorizontals.length) {
+        items.push({
+          video: extraHorizontals[hIdx++],
+          isVertical: false,
+          unitWeight: DESKTOP_H_UNIT,
+        });
+        rowUnits += DESKTOP_H_UNIT;
+        hCountInRow += 1;
+      } else {
+        break;
+      }
+    }
+
+    if (items.length === 0) break;
+
+    // Pad incomplete final rows so leftover tiles never expand taller than the row above
+    const spacerUnits = rowUnits < effectiveMinUnits ? effectiveMinUnits - rowUnits : 0;
+    const totalUnits = rowUnits + spacerUnits;
+    const tracks = items.map((it) => `minmax(0, ${it.unitWeight}fr)`);
+    if (spacerUnits > 0) {
+      tracks.push(`minmax(0, ${spacerUnits}fr)`);
+    }
+
+    rows.push({
+      id: `desktop-extra-row-${rowIndex}-${items.map((it) => it.video.id).join('-')}`,
+      items,
+      gridTemplateColumns: tracks.join(' '),
+      totalUnits,
+      relativeHeight: DESKTOP_COMMON_HEIGHT / totalUnits,
+      compact: rowIndex >= 1,
+      hasTrailingSpacer: spacerUnits > 0,
+    });
+
+    prevTotalUnits = totalUnits;
+  }
+
+  return rows;
+}
+
 
 

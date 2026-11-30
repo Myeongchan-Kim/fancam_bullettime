@@ -6,6 +6,7 @@ import {
   packMobileLiveAndStandbyTiles,
   getMobileLiveSlaveIds,
   getAdaptiveMobileSlaveCap,
+  packDesktopExtraRows,
 } from './tilePacker';
 import { Video } from '../types';
 
@@ -290,6 +291,60 @@ describe('tilePacker', () => {
       // Top two slave positions must be the live videos (5 and 2), and bottom two must be the standby videos (3 and 4)
       expect(slaveOrder.slice(0, 2).sort()).toEqual([2, 5]);
       expect(slaveOrder.slice(2)).toEqual([3, 4]);
+    });
+  });
+
+  describe('packDesktopExtraRows', () => {
+    it('keeps row heights strictly non-increasing from top to bottom for mixed horizontal + vertical fancams', () => {
+      const horizontals = Array.from({ length: 8 }, (_, i) =>
+        createMockVideo(100 + i, { aspect_ratio: 1.7778, view_count: 10000 - i * 500 })
+      );
+      const verticals = Array.from({ length: 10 }, (_, i) =>
+        createMockVideo(200 + i, { aspect_ratio: 0.5625, view_count: 9000 - i * 500 })
+      );
+
+      const rows = packDesktopExtraRows(horizontals, verticals);
+      expect(rows.length).toBeGreaterThanOrEqual(3);
+
+      // Every input video must appear exactly once
+      const allIds = rows.flatMap((r) => r.items.map((it) => it.video.id));
+      expect(allIds.length).toBe(18);
+      expect(new Set(allIds).size).toBe(18);
+
+      // Top row must not exceed hero row height (~0.31), and every subsequent row must be <= previous row height
+      expect(rows[0].relativeHeight).toBeLessThanOrEqual(0.31);
+      for (let i = 1; i < rows.length; i++) {
+        expect(rows[i].relativeHeight).toBeLessThanOrEqual(rows[i - 1].relativeHeight + 1e-6);
+      }
+
+      // Bottom row must NEVER explode larger than the top row
+      expect(rows[rows.length - 1].relativeHeight).toBeLessThan(rows[0].relativeHeight);
+    });
+
+    it('prevents lone or few vertical tiles at the bottom from expanding into giant tiles', () => {
+      const verticals = [
+        createMockVideo(1, { aspect_ratio: 0.5625 }),
+        createMockVideo(2, { aspect_ratio: 0.5625 }),
+      ];
+
+      const rows = packDesktopExtraRows([], verticals);
+      expect(rows.length).toBe(1);
+      // 2 verticals must be padded so their height never exceeds hero row height (~0.31)
+      expect(rows[0].relativeHeight).toBeLessThanOrEqual(0.31);
+      expect(rows[0].hasTrailingSpacer).toBe(true);
+    });
+
+    it('packs pure horizontal extra videos from largest (2-col) to medium (3-col) to compact (4-col)', () => {
+      const horizontals = Array.from({ length: 9 }, (_, i) =>
+        createMockVideo(300 + i, { aspect_ratio: 1.7778 })
+      );
+
+      const rows = packDesktopExtraRows(horizontals, []);
+      expect(rows[0].items.length).toBe(2);
+      expect(rows[1].items.length).toBe(3);
+      expect(rows[2].items.length).toBe(4);
+      expect(rows[0].relativeHeight).toBeGreaterThan(rows[1].relativeHeight);
+      expect(rows[1].relativeHeight).toBeGreaterThan(rows[2].relativeHeight);
     });
   });
 });
