@@ -60,8 +60,8 @@ function AppShell() {
                   <Candy className="h-8 w-8 text-twice-magenta" />
                   <div className="flex flex-col">
                     <span className="text-base sm:text-2xl font-black uppercase tracking-tighter italic twice-text-gradient leading-tight">
-                      <span className="sm:hidden">TWICE 360° ARCHIVE</span>
-                      <span className="hidden sm:inline">TWICE World Tour 360° Fancam Archive</span>
+                      <span className="sm:hidden">360° FANCAM ARCHIVE</span>
+                      <span className="hidden sm:inline">K-POP 360° Bullet-Time Fancam Archive</span>
                     </span>
                     {import.meta.env.DEV && (
                       <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest leading-none ml-1 hidden sm:block">
@@ -97,7 +97,7 @@ function AppShell() {
               <a href="https://www.youtube.com/channel/UCZsY0AUdS8yhLCKtCbzB3Cg" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-white transition-colors">YouTube</a>
             </div>
             <p className="text-gray-500 text-sm">
-              © 2026 TWICE World Tour 360° Fancam Archive - All stage videos are property of their respective creators.
+              © 2026 K-POP 360° Bullet-Time Fancam Archive - All stage videos are property of their respective creators.
             </p>
           </div>
         </footer>

@@ -10,6 +10,64 @@ from .utils import verify_admin
 
 router = APIRouter(prefix="/api", tags=["concerts"])
 
+_KNOWN_ARTISTS = [
+    ("aespa", ("aespa", "에스파", "karina", "카리나", "winter", "윈터", "giselle", "지젤", "ningning", "닝닝")),
+    ("IVE", ("ive", "아이브", "wonyoung", "원영", "yujin", "유진")),
+    ("LE SSERAFIM", ("le sserafim", "르세라핌", "chaewon", "sakura", "kazuha")),
+    ("BLACKPINK", ("blackpink", "블랙핑크", "jennie", "jisoo", "lisa", "rose")),
+    ("NewJeans", ("newjeans", "뉴진스")),
+    ("NMIXX", ("nmixx", "엔믹스")),
+    ("ITZY", ("itzy", "있지")),
+    ("STAYC", ("stayc", "스테이씨")),
+    ("TWICE", ("twice", "트와이스", "nayeon", "jeongyeon", "momo", "sana", "jihyo", "mina", "dahyun", "chaeyoung", "tzuyu")),
+]
+
+
+def _detect_artist_from_text(text: str) -> str:
+    low = (text or "").lower()
+    for artist, kws in _KNOWN_ARTISTS:
+        if any(k in low for k in kws):
+            return artist
+    return "TWICE"
+
+
+def enrich_concerts_metadata(db: Session, concerts: List[Concert]) -> None:
+    """Populate video_count, artist, and representative thumbnail_url on Concert objects without schema changes."""
+    if not concerts:
+        return
+    concert_ids = [c.id for c in concerts]
+
+    counts = (
+        db.query(Video.concert_id, func.count(Video.id))
+        .filter(Video.concert_id.in_(concert_ids), Video.is_unavailable == False)
+        .group_by(Video.concert_id)
+        .all()
+    )
+    counts_dict = {c_id: cnt for c_id, cnt in counts if c_id is not None}
+
+    # Fetch top-viewed video per concert for thumbnail & artist detection
+    top_videos = (
+        db.query(Video.concert_id, Video.thumbnail_url, Video.title, Video.members, Video.view_count)
+        .filter(Video.concert_id.in_(concert_ids), Video.is_unavailable == False)
+        .order_by(Video.view_count.desc().nullslast(), Video.id.asc())
+        .all()
+    )
+    rep_thumb = {}
+    rep_text = {}
+    for c_id, thumb, title, members, _views in top_videos:
+        if c_id is None:
+            continue
+        if c_id not in rep_thumb and thumb:
+            rep_thumb[c_id] = thumb
+        if c_id not in rep_text:
+            m_str = " ".join(members) if isinstance(members, list) else str(members or "")
+            rep_text[c_id] = f"{title or ''} {m_str}"
+
+    for c in concerts:
+        c.video_count = counts_dict.get(c.id, 0)
+        c.thumbnail_url = rep_thumb.get(c.id)
+        c.artist = _detect_artist_from_text(f"{c.venue or ''} {rep_text.get(c.id, '')}")
+
 @router.post("/admin/concerts", response_model=ConcertBase)
 def create_concert(concert_in: ConcertCreate, db: Session = Depends(get_db), admin: bool = Depends(verify_admin)):
     """Create a new concert/event (idempotent on date + city + venue)."""
@@ -39,12 +97,8 @@ def create_concert(concert_in: ConcertCreate, db: Session = Depends(get_db), adm
 @router.get("/concerts", response_model=List[ConcertBase])
 def get_concerts(response: Response, db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "public, s-maxage=600, stale-while-revalidate=86400"
-    concert_counts = db.query(Video.concert_id, func.count(Video.id)).group_by(Video.concert_id).all()
-    counts_dict = {c_id: count for c_id, count in concert_counts if c_id is not None}
-    
     concerts = db.query(Concert).options(selectinload(Concert.setlist).joinedload(ConcertSetlist.song)).order_by(Concert.date.desc()).all()
-    for c in concerts:
-        c.video_count = counts_dict.get(c.id, 0)
+    enrich_concerts_metadata(db, concerts)
     return concerts
 
 @router.get("/concerts/{concert_id}", response_model=ConcertBase)
@@ -55,9 +109,7 @@ def get_concert(concert_id: int, response: Response, db: Session = Depends(get_d
     ).filter(Concert.id == concert_id).first()
     if not concert:
         raise HTTPException(status_code=404, detail="Concert not found")
-    
-    count = db.query(func.count(Video.id)).filter(Video.concert_id == concert_id).scalar() or 0
-    concert.video_count = count
+    enrich_concerts_metadata(db, [concert])
     return concert
 
 @router.post("/admin/verify")

@@ -1,7 +1,7 @@
 import React from 'react';
 import { YouTubeEvent, YouTubeProps } from 'react-youtube';
 import { Link } from 'react-router-dom';
-import { Maximize2, ExternalLink } from 'lucide-react';
+import { Maximize2, ExternalLink, RotateCw } from 'lucide-react';
 import { Video } from '../../types';
 import UnifiedVideoPlayer from '../UnifiedVideoPlayer';
 
@@ -10,6 +10,9 @@ interface SlaveVideoTileProps {
   opts: YouTubeProps['opts'];
   onReady: (e: YouTubeEvent, videoId: number) => void;
   onSelectMaster: (videoId: number) => void;
+  rotation?: 0 | 90 | 180 | 270;
+  rotations?: Record<number, 0 | 90 | 180 | 270>;
+  onRotate?: (videoId: number) => void;
   aspectClass?: string;
   compact?: boolean;
   badgeText?: string;
@@ -20,15 +23,19 @@ export const SlaveVideoTile: React.FC<SlaveVideoTileProps> = ({
   opts,
   onReady,
   onSelectMaster,
+  rotation,
+  rotations,
+  onRotate,
   aspectClass = 'aspect-video',
   compact = false,
   badgeText = 'SET AS MASTER',
 }) => {
   const [isTouchActive, setIsTouchActive] = React.useState(false);
+  const effectiveRotation = rotation ?? (rotations ? rotations[video.id] : 0) ?? 0;
 
   return (
     <div
-      className={`${aspectClass} relative bg-black w-full group/tile`}
+      className={`${aspectClass} relative bg-black w-full overflow-hidden group/tile`}
       onClick={() => setIsTouchActive((prev) => !prev)}
     >
       <UnifiedVideoPlayer
@@ -36,6 +43,7 @@ export const SlaveVideoTile: React.FC<SlaveVideoTileProps> = ({
         videoId={video.youtube_id}
         videoUrl={video.url}
         opts={opts}
+        rotation={effectiveRotation}
         onReady={(e) => onReady(e, video.id)}
         className="w-full h-full absolute inset-0 pointer-events-none"
         iframeClassName="w-full h-full block"
@@ -49,7 +57,20 @@ export const SlaveVideoTile: React.FC<SlaveVideoTileProps> = ({
             : 'opacity-0 pointer-events-none group-hover/tile:opacity-100 group-hover/tile:pointer-events-auto'
         }`}
       >
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-1.5">
+          {onRotate && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRotate(video.id);
+              }}
+              className="p-1.5 bg-black/60 rounded hover:text-twice-apricot text-white/90 transition-colors cursor-pointer"
+              title={`Rotate 90° (Current: ${effectiveRotation}°)`}
+            >
+              <RotateCw className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+            </button>
+          )}
           <Link
             to={`/video/${video.id}`}
             onClick={(e) => e.stopPropagation()}

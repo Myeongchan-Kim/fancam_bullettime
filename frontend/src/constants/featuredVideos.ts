@@ -8,6 +8,32 @@ export interface FeaturedSyncVideo {
 }
 
 export const FEATURED_SYNC_VIDEOS: FeaturedSyncVideo[] = [
+  {
+    id: 2381,
+    title: 'aespa · KISS N TELL (Santa)',
+    subtitle: 'Seoul 20261128 (Karina & aespa Fan Meeting Day 1)',
+    img: 'https://img.youtube.com/vi/0qGNqMTzayc/hqdefault.jpg',
+    angleCount: 21,
+    extraImgs: [
+      'https://img.youtube.com/vi/oKr1TaenmqQ/hqdefault.jpg',
+      'https://img.youtube.com/vi/GcycM79uD5M/hqdefault.jpg',
+      'https://img.youtube.com/vi/fEzAmZJay9w/hqdefault.jpg',
+      'https://img.youtube.com/vi/sqN3rgRomUU/hqdefault.jpg'
+    ]
+  },
+  {
+    id: 2385,
+    title: 'aespa · Jingle Bell Rock + Santa Baby',
+    subtitle: 'Seoul 20261128 (Santa Karina Multi-Angle + Top Cam)',
+    img: 'https://img.youtube.com/vi/VkiyvaIiCsY/hqdefault.jpg',
+    angleCount: 26,
+    extraImgs: [
+      'https://img.youtube.com/vi/kvXIL-enAkY/hqdefault.jpg',
+      'https://img.youtube.com/vi/ZqlF3mxaZbo/hqdefault.jpg',
+      'https://img.youtube.com/vi/l7MfpA7CcnM/hqdefault.jpg',
+      'https://img.youtube.com/vi/e73MXVHvmpo/hqdefault.jpg'
+    ]
+  },
   { 
     id: 1645, 
     title: 'BATTITUDE', 

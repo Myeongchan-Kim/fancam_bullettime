@@ -78,6 +78,7 @@ export interface UnifiedVideoPlayerProps {
   videoId: string;
   videoUrl?: string | null;
   opts?: YouTubeProps['opts'];
+  rotation?: 0 | 90 | 180 | 270;
   onReady?: (e: YouTubeEvent) => void;
   onPlay?: (e: YouTubeEvent) => void;
   onPause?: (e: YouTubeEvent) => void;
@@ -90,6 +91,7 @@ const UnifiedVideoPlayer: React.FC<UnifiedVideoPlayerProps> = ({
   videoId,
   videoUrl,
   opts,
+  rotation = 0,
   onReady,
   onPlay,
   onPause,
@@ -141,11 +143,47 @@ const UnifiedVideoPlayer: React.FC<UnifiedVideoPlayerProps> = ({
     };
   }, [isDirect, videoUrl, initialMute, initialStart, onReady]);
 
+  const isQuarterTurn = rotation === 90 || rotation === 270;
+  const rotationStyle: React.CSSProperties | undefined = rotation
+    ? {
+        transform: isQuarterTurn ? `rotate(${rotation}deg) scale(1.78)` : `rotate(${rotation}deg)`,
+        transformOrigin: 'center center',
+      }
+    : undefined;
+
+  const mergedOpts: YouTubeProps['opts'] = opts
+    ? {
+        ...opts,
+        playerVars: {
+          cc_load_policy: 0,
+          ...opts.playerVars,
+        },
+      }
+    : { playerVars: { cc_load_policy: 0 } };
+
   if (!isDirect) {
+    if (rotation) {
+      return (
+        <div className={`${className || ''} overflow-hidden`}>
+          <div className="w-full h-full" style={rotationStyle}>
+            <YouTube
+              videoId={videoId}
+              opts={mergedOpts}
+              onReady={onReady}
+              onPlay={onPlay}
+              onPause={onPause}
+              onStateChange={onStateChange}
+              className="w-full h-full"
+              iframeClassName={iframeClassName}
+            />
+          </div>
+        </div>
+      );
+    }
     return (
       <YouTube
         videoId={videoId}
-        opts={opts}
+        opts={mergedOpts}
         onReady={onReady}
         onPlay={onPlay}
         onPause={onPause}
@@ -157,10 +195,11 @@ const UnifiedVideoPlayer: React.FC<UnifiedVideoPlayerProps> = ({
   }
 
   return (
-    <div className={className}>
+    <div className={`${className || ''} overflow-hidden`}>
       <video
         ref={videoRef}
         src={videoUrl || undefined}
+        style={rotationStyle}
         className={`${iframeClassName || 'w-full h-full block'} object-contain bg-black`}
         playsInline
         preload="auto"

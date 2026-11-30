@@ -129,15 +129,12 @@ def get_home_summary(response: Response, db: Session = Depends(get_db)):
     try:
         songs = db.query(Song).order_by(Song.order).all()
         
-        concert_counts = db.query(Video.concert_id, func.count(Video.id)).filter(Video.is_unavailable == False).group_by(Video.concert_id).all()
-        counts_dict = {c_id: count for c_id, count in concert_counts if c_id is not None}
-        
         concerts = db.query(Concert).options(
             selectinload(Concert.setlist).joinedload(ConcertSetlist.song)
         ).order_by(Concert.date.desc()).all()
         
-        for c in concerts:
-            c.video_count = counts_dict.get(c.id, 0)
+        from .concerts import enrich_concerts_metadata
+        enrich_concerts_metadata(db, concerts)
 
         # 비디오 목록은 홈 화면 렌더링에 필요한 관계만 가볍게 로드
         latest_videos = db.query(Video).options(

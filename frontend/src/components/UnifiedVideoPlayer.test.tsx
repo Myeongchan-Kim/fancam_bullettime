@@ -69,4 +69,16 @@ describe('UnifiedVideoPlayer direct MP4 & YouTube adapter', () => {
     adapter.mute();
     expect(mockVideoEl.muted).toBe(true);
   });
+
+  it('applies CSS rotation transform when rotation prop is 90 or 270', () => {
+    const html = renderToStaticMarkup(
+      <UnifiedVideoPlayer
+        videoId="mp4_rotated"
+        videoUrl="https://www.kgirls.net/files/attach/images/test.mp4"
+        rotation={90}
+        className="w-full h-full"
+      />
+    );
+    expect(html).toContain('rotate(90deg)');
+  });
 });

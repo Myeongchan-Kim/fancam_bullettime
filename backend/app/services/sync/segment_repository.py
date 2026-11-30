@@ -40,19 +40,30 @@ def replace_video_segments(
     db: Session,
     video_id: int,
     segments_data: List[Dict[str, Any]],
+    preserve_verified: bool = False,
     flush: bool = False,
+    commit: bool = False,
 ) -> List[VideoSyncSegment]:
     """
-    Atomically replace all `VideoSyncSegment` rows for `video_id` with `segments_data`.
+    Atomically replace `VideoSyncSegment` rows for `video_id` with `segments_data`.
     """
-    db.query(VideoSyncSegment).filter(VideoSyncSegment.video_id == video_id).delete()
+    q = db.query(VideoSyncSegment).filter(VideoSyncSegment.video_id == video_id)
+    if preserve_verified:
+        q = q.filter(VideoSyncSegment.is_verified == False)
+    q.delete(synchronize_session=False)
+
     created: List[VideoSyncSegment] = []
     for item in segments_data:
         v_start = round(float(item["video_start_time"]), 2)
         v_end = round(float(item["video_end_time"]), 2)
-        offset = round(float(item["sync_offset"]), 2)
+        offset = item.get("sync_offset")
+        m_start_raw = item.get("master_start_time")
+        if offset is None:
+            offset = round(float(m_start_raw) - v_start, 2) if m_start_raw is not None else 0.0
+        else:
+            offset = round(float(offset), 2)
         m_start = round(
-            float(item.get("master_start_time", v_start + offset)), 2
+            float(m_start_raw if m_start_raw is not None else v_start + offset), 2
         )
         m_end = round(
             float(item.get("master_end_time", v_end + offset)), 2
@@ -66,12 +77,14 @@ def replace_video_segments(
             sync_offset=offset,
             setlist_id=item.get("setlist_id"),
             label=item.get("label"),
-            confidence=item.get("confidence", 1.0),
+            members=item.get("members"),
             is_verified=bool(item.get("is_verified", False)),
         )
         db.add(seg)
         created.append(seg)
 
-    if flush:
+    if commit:
+        db.commit()
+    elif flush:
         db.flush()
     return created

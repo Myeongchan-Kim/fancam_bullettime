@@ -164,6 +164,29 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
     }
   }, [videos, masterId, initialTime, isPlaying]);
 
+  // Per-video 90° rotation state (fixes sideways-uploaded 4K vertical fancams / "눕캠")
+  const [videoRotations, setVideoRotations] = useState<Record<number, 0 | 90 | 180 | 270>>(() => {
+    try {
+      const saved = localStorage.getItem('video_rotations_v1');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const rotateVideo = useCallback((vid: number) => {
+    setVideoRotations(prev => {
+      const nextDeg = (((prev[vid] || 0) + 90) % 360) as 0 | 90 | 180 | 270;
+      const updated = { ...prev, [vid]: nextDeg };
+      try {
+        localStorage.setItem('video_rotations_v1', JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
+  }, []);
+
   const masterVideo: Video | undefined =
     videos.find(v => v.id === masterId && !v.is_unavailable) ||
     videos.find(v => !v.is_unavailable) ||
@@ -919,6 +942,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       videoId={masterVideo.youtube_id}
                       videoUrl={masterVideo.url}
                       opts={optsMaster}
+                      rotation={videoRotations[masterVideo.id] || 0}
                       onReady={(e) => handleReady(e, masterVideo.id)}
                       onPlay={handlePlay}
                       onPause={handlePause}
@@ -956,6 +980,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       opts={getSlaveOpts(video)}
                       onReady={handleReady}
                       onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                       aspectClass="aspect-video"
                     />
                   ))}
@@ -1019,6 +1045,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(horizontalSlaves[0])}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-video"
                         />
                         <div className="flex flex-col gap-0.5 w-full h-full bg-slate-950">
@@ -1029,6 +1057,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                               opts={getSlaveOpts(video)}
                               onReady={handleReady}
                               onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                               aspectClass="aspect-video flex-1"
                               compact
                             />
@@ -1043,6 +1073,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(video)}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-video"
                         />
                       ))
@@ -1054,6 +1086,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(verticalSlaves[0])}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-[9/16]"
                           compact
                           badgeText="MASTER"
@@ -1064,6 +1098,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(horizontalSlaves[0])}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-video"
                         />
                       </>
@@ -1074,6 +1110,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(horizontalSlaves[0])}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-video"
                       />
                     ) : (
@@ -1084,6 +1122,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(video)}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-[9/16]"
                           compact
                           badgeText="MASTER"
@@ -1101,6 +1141,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(video)}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-video"
                           compact
                           badgeText="SET MASTER"
@@ -1118,6 +1160,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(video)}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-[9/16]"
                           compact
                           badgeText="SET MASTER"
@@ -1184,6 +1228,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       opts={getSlaveOpts(verticalSlaves[0])}
                       onReady={handleReady}
                       onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                       aspectClass="aspect-[9/16]"
                       compact
                       badgeText="MASTER"
@@ -1199,6 +1245,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                             opts={getSlaveOpts(video)}
                             onReady={handleReady}
                             onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                             aspectClass="aspect-video flex-1"
                             compact
                           />
@@ -1211,6 +1259,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(verticalSlaves[1])}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-[9/16]"
                         compact
                         badgeText="MASTER"
@@ -1222,6 +1272,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(horizontalSlaves[0])}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-video"
                         compact
                       />
@@ -1238,6 +1290,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(video)}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-video"
                           compact
                           badgeText="SET MASTER"
@@ -1256,6 +1310,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           opts={getSlaveOpts(video)}
                           onReady={handleReady}
                           onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                           aspectClass="aspect-[9/16]"
                           compact
                           badgeText="SET MASTER"
@@ -1297,6 +1353,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(activeSlaveVideos[0])}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-video h-full"
                       />
                     ) : (
@@ -1309,6 +1367,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                             opts={getSlaveOpts(video)}
                             onReady={handleReady}
                             onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                             aspectClass="aspect-video flex-1"
                             compact
                           />
@@ -1328,6 +1388,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         opts={getSlaveOpts(video)}
                         onReady={handleReady}
                         onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
                         aspectClass="aspect-video"
                         compact
                         badgeText="SET MASTER"
