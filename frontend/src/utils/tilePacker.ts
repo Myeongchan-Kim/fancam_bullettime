@@ -47,6 +47,30 @@ export function getVideoAspectRatio(video?: Video | null): number {
   return isVerticalVideo(video) ? 0.5625 : 1.7778; // 9:16 or 16:9
 }
 
+/**
+ * Detects sideways-uploaded 4K vertical fancams ("눕캠" / 16:9 "세로직캠") where the file
+ * has horizontal 16:9 dimensions (aspect_ratio >= 1.5) while explicitly titled as a vertical fancam.
+ * Returns 90 (clockwise quarter-turn) so visitors see them upright automatically.
+ */
+export function getDefaultVideoRotation(video?: Video | null): 0 | 90 | 180 | 270 {
+  if (!video || video.is_shorts) return 0;
+  const isHorizontalFile =
+    (typeof video.aspect_ratio === 'number' && video.aspect_ratio >= 1.5) ||
+    (typeof video.width === 'number' && typeof video.height === 'number' && video.height > 0 && video.width / video.height >= 1.5);
+  if (!isHorizontalFile) return 0;
+
+  const title = (video.title || '').toLowerCase();
+  if (
+    title.includes('눕캠') ||
+    title.includes('세로직캠') ||
+    title.includes('세로 직캠') ||
+    title.includes('vertical fancam')
+  ) {
+    return 90;
+  }
+  return 0;
+}
+
 export function packMobileTiles(
   masterVideo: Video | null | undefined,
   slaveVideos: Video[],

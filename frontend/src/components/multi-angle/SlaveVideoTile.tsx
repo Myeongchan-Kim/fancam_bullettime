@@ -3,6 +3,7 @@ import { YouTubeEvent, YouTubeProps } from 'react-youtube';
 import { Link } from 'react-router-dom';
 import { Maximize2, ExternalLink, RotateCw, Crop } from 'lucide-react';
 import { Video } from '../../types';
+import { getDefaultVideoRotation } from '../../utils/tilePacker';
 import UnifiedVideoPlayer from '../UnifiedVideoPlayer';
 
 interface SlaveVideoTileProps {
@@ -37,7 +38,8 @@ export const SlaveVideoTile: React.FC<SlaveVideoTileProps> = ({
   badgeText = 'SET AS MASTER',
 }) => {
   const [isTouchActive, setIsTouchActive] = React.useState(false);
-  const effectiveRotation = rotation ?? (rotations ? rotations[video.id] : 0) ?? 0;
+  const effectiveRotation =
+    rotation ?? (rotations && rotations[video.id] !== undefined ? rotations[video.id] : getDefaultVideoRotation(video));
   const effectiveCrop = Boolean(cropVertical ?? (crops ? crops[video.id] : false));
 
   return (

@@ -4,7 +4,7 @@ import { Maximize2, ExternalLink, Volume2, VolumeX, Sparkles, Play, Monitor, Rot
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Video } from '../types';
 import { getMasterConcertTime, getLocalVideoTime, isVideoActiveAtConcertTime, evaluateSlaveSyncAction } from '../utils/timelineSync';
-import { packMobileTiles, packMobileLiveAndStandbyTiles, packDesktopExtraRows, getDesktopGridColumns, isVerticalVideo, getMobileLiveSlaveIds, getAdaptiveMobileSlaveCap, VideoTile } from '../utils/tilePacker';
+import { packMobileTiles, packMobileLiveAndStandbyTiles, packDesktopExtraRows, getDesktopGridColumns, getDefaultVideoRotation, isVerticalVideo, getMobileLiveSlaveIds, getAdaptiveMobileSlaveCap, VideoTile } from '../utils/tilePacker';
 import { useGlobalAudio } from '../context/AudioContext';
 import { SlaveVideoTile } from './multi-angle/SlaveVideoTile';
 import UnifiedVideoPlayer from './UnifiedVideoPlayer';
@@ -179,18 +179,31 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
     }
   });
 
-  const rotateVideo = useCallback((vid: number) => {
-    setVideoRotations(prev => {
-      const nextDeg = (((prev[vid] || 0) + 90) % 360) as 0 | 90 | 180 | 270;
-      const updated = { ...prev, [vid]: nextDeg };
-      try {
-        localStorage.setItem('video_rotations_v1', JSON.stringify(updated));
-      } catch {
-        // Ignore storage errors
-      }
-      return updated;
-    });
-  }, []);
+  const getEffectiveRotation = useCallback(
+    (v?: Video | null): 0 | 90 | 180 | 270 => {
+      if (!v) return 0;
+      return videoRotations[v.id] !== undefined ? videoRotations[v.id] : getDefaultVideoRotation(v);
+    },
+    [videoRotations]
+  );
+
+  const rotateVideo = useCallback(
+    (vid: number) => {
+      const targetVideo = videos.find(v => v.id === vid);
+      setVideoRotations(prev => {
+        const currentDeg = prev[vid] !== undefined ? prev[vid] : getDefaultVideoRotation(targetVideo);
+        const nextDeg = ((currentDeg + 90) % 360) as 0 | 90 | 180 | 270;
+        const updated = { ...prev, [vid]: nextDeg };
+        try {
+          localStorage.setItem('video_rotations_v1', JSON.stringify(updated));
+        } catch {
+          // Ignore storage errors
+        }
+        return updated;
+      });
+    },
+    [videos]
+  );
 
   // Per-video 9:16 pillarbox crop state (removes baked-in 16:9 black sidebars on vertical fancams)
   const [videoCrops, setVideoCrops] = useState<Record<number, boolean>>(() => {
@@ -217,9 +230,13 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
   const isEffectiveVertical = useCallback(
     (v?: Video | null) => {
       if (!v) return false;
-      return isVerticalVideo(v) || Boolean(videoCrops[v.id]);
+      if (videoCrops[v.id]) return true;
+      const rot = getEffectiveRotation(v);
+      const isQuarterTurn = rot === 90 || rot === 270;
+      const baseVertical = isVerticalVideo(v);
+      return isQuarterTurn ? !baseVertical : baseVertical;
     },
-    [videoCrops]
+    [videoCrops, getEffectiveRotation]
   );
 
   // Desktop concurrent live angle cap (default ALL = 99; per-viewport density is capped via large 2-col H / 3-col 82vh V rows)
@@ -1045,7 +1062,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                   rotateVideo(masterVideo.id);
                 }}
                 className="p-1.5 sm:p-2 bg-slate-800 hover:bg-slate-700 rounded-full border border-white/20 text-white transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                title={`마스터 90° 회전 (${videoRotations[masterVideo.id] || 0}°)`}
+                title={`마스터 90° 회전 (${getEffectiveRotation(masterVideo)}°)`}
               >
                 <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-200" />
               </button>
@@ -1101,7 +1118,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                   videoId={masterVideo.youtube_id}
                   videoUrl={masterVideo.url}
                   opts={optsMaster}
-                  rotation={videoRotations[masterVideo.id] || 0}
+                  rotation={getEffectiveRotation(masterVideo)}
                   cropVertical={Boolean(videoCrops[masterVideo.id])}
                   onReady={(e) => handleReady(e, masterVideo.id)}
                   onPlay={handlePlay}
@@ -1459,7 +1476,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
             {mobileGroups.map((group) => {
               if (group.type === 'master') {
                 const tile = group.tiles[0];
-                const isVertical = tile?.isVertical || Boolean(masterVideo && videoCrops[masterVideo.id]);
+                const isVertical = isEffectiveVertical(masterVideo) || Boolean(tile?.isVertical);
                 return (
                   <div key={group.id} className="w-full flex flex-col relative bg-black">
                     <div className={`w-full relative bg-black overflow-hidden ${isVertical ? 'aspect-[9/16] max-h-[70vh] mx-auto' : 'aspect-video'}`}>
@@ -1469,7 +1486,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           videoId={masterVideo.youtube_id}
                           videoUrl={masterVideo.url}
                           opts={optsMaster}
-                          rotation={videoRotations[masterVideo.id] || 0}
+                          rotation={getEffectiveRotation(masterVideo)}
                           cropVertical={Boolean(videoCrops[masterVideo.id])}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
@@ -1586,7 +1603,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       videoId={video.youtube_id}
                       videoUrl={video.url}
                       opts={tile.isMaster ? optsMaster : getSlaveOpts(video)}
-                      rotation={videoRotations[video.id] || 0}
+                      rotation={getEffectiveRotation(video)}
                       cropVertical={Boolean(videoCrops[video.id])}
                       onReady={(e) => handleReady(e, video.id)}
                       onPlay={tile.isMaster ? handlePlay : undefined}

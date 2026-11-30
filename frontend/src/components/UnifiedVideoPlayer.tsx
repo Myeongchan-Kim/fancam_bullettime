@@ -146,34 +146,40 @@ const UnifiedVideoPlayer: React.FC<UnifiedVideoPlayerProps> = ({
   }, [isDirect, videoUrl, initialMute, initialStart, onReady]);
 
   const isQuarterTurn = rotation === 90 || rotation === 270;
-  const transformParts: string[] = [];
+  let mediaWrapperStyle: React.CSSProperties | undefined;
+
   if (cropVertical) {
-    transformParts.push('translateX(-50%)');
+    const transformParts = ['translateX(-50%)'];
+    if (rotation) {
+      transformParts.push(`rotate(${rotation}deg)`);
+    }
+    mediaWrapperStyle = {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: '50%',
+      width: '316.05%',
+      height: '100%',
+      transform: transformParts.join(' '),
+      transformOrigin: 'center center',
+    };
+  } else if (isQuarterTurn) {
+    // Exact zero-crop 90°/270° fit: swaps 16:9 <-> 9:16 cleanly inside the rotated aspect container
+    mediaWrapperStyle = {
+      position: 'absolute',
+      top: '50%',
+      left: '50%',
+      width: '177.78%',
+      height: '56.25%',
+      transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+      transformOrigin: 'center center',
+    };
+  } else if (rotation) {
+    mediaWrapperStyle = {
+      transform: `rotate(${rotation}deg)`,
+      transformOrigin: 'center center',
+    };
   }
-  if (rotation) {
-    transformParts.push(isQuarterTurn ? `rotate(${rotation}deg) scale(1.78)` : `rotate(${rotation}deg)`);
-  }
-  const mediaWrapperStyle: React.CSSProperties | undefined =
-    cropVertical || rotation
-      ? {
-          ...(cropVertical
-            ? {
-                position: 'absolute',
-                top: 0,
-                bottom: 0,
-                left: '50%',
-                width: '316.05%',
-                height: '100%',
-              }
-            : {}),
-          ...(transformParts.length > 0
-            ? {
-                transform: transformParts.join(' '),
-                transformOrigin: 'center center',
-              }
-            : {}),
-        }
-      : undefined;
 
   const mergedOpts: YouTubeProps['opts'] = opts
     ? {
