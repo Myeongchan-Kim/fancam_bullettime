@@ -974,6 +974,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         videoId={masterVideo.youtube_id}
                         videoUrl={masterVideo.url}
                         opts={optsMaster}
+                        rotation={videoRotations[masterVideo.id] || 0}
                         onReady={(e) => handleReady(e, masterVideo.id)}
                         onPlay={handlePlay}
                         onPause={handlePause}
@@ -1037,6 +1038,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           videoId={masterVideo.youtube_id}
                           videoUrl={masterVideo.url}
                           opts={optsMaster}
+                          rotation={videoRotations[masterVideo.id] || 0}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
                           onPause={handlePause}
@@ -1259,6 +1261,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           videoId={masterVideo.youtube_id}
                           videoUrl={masterVideo.url}
                           opts={optsMaster}
+                          rotation={videoRotations[masterVideo.id] || 0}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
                           onPause={handlePause}
@@ -1420,6 +1423,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                         videoId={masterVideo.youtube_id}
                         videoUrl={masterVideo.url}
                         opts={optsMaster}
+                        rotation={videoRotations[masterVideo.id] || 0}
                         onReady={(e) => handleReady(e, masterVideo.id)}
                         onPlay={handlePlay}
                         onPause={handlePause}
@@ -1507,6 +1511,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           videoId={masterVideo.youtube_id}
                           videoUrl={masterVideo.url}
                           opts={optsMaster}
+                          rotation={videoRotations[masterVideo.id] || 0}
                           onReady={(e) => handleReady(e, masterVideo.id)}
                           onPlay={handlePlay}
                           onPause={handlePause}
@@ -1622,6 +1627,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                       videoId={video.youtube_id}
                       videoUrl={video.url}
                       opts={tile.isMaster ? optsMaster : getSlaveOpts(video)}
+                      rotation={videoRotations[video.id] || 0}
                       onReady={(e) => handleReady(e, video.id)}
                       onPlay={tile.isMaster ? handlePlay : undefined}
                       onPause={tile.isMaster ? handlePause : undefined}
