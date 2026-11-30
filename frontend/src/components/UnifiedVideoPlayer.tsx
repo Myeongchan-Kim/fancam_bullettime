@@ -186,35 +186,21 @@ const UnifiedVideoPlayer: React.FC<UnifiedVideoPlayerProps> = ({
     : { playerVars: { cc_load_policy: 0 } };
 
   if (!isDirect) {
-    if (rotation || cropVertical) {
-      return (
-        <div className={`${className || ''} overflow-hidden`}>
-          <div className="w-full h-full" style={mediaWrapperStyle}>
-            <YouTube
-              videoId={videoId}
-              opts={mergedOpts}
-              onReady={onReady}
-              onPlay={onPlay}
-              onPause={onPause}
-              onStateChange={onStateChange}
-              className="w-full h-full"
-              iframeClassName={iframeClassName}
-            />
-          </div>
-        </div>
-      );
-    }
     return (
-      <YouTube
-        videoId={videoId}
-        opts={mergedOpts}
-        onReady={onReady}
-        onPlay={onPlay}
-        onPause={onPause}
-        onStateChange={onStateChange}
-        className={className}
-        iframeClassName={iframeClassName}
-      />
+      <div className={`${className || ''} overflow-hidden`}>
+        <div className="w-full h-full" style={mediaWrapperStyle}>
+          <YouTube
+            videoId={videoId}
+            opts={mergedOpts}
+            onReady={onReady}
+            onPlay={onPlay}
+            onPause={onPause}
+            onStateChange={onStateChange}
+            className="w-full h-full"
+            iframeClassName={iframeClassName}
+          />
+        </div>
+      </div>
     );
   }
 
