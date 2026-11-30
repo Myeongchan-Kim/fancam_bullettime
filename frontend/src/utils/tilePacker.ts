@@ -465,7 +465,8 @@ export interface DesktopMosaicRow {
   totalUnits: number;
   relativeHeight: number; // 144 / totalUnits (exact rowHeight / containerWidth)
   compact: boolean;
-  isVerticalRow: boolean; // true for pure 9:16 rows (constrained to ~82vh viewport height)
+  isVerticalRow: boolean; // true for pure 9:16 rows (constrained to ~90vh viewport height)
+  vColCount: number; // target vertical column count for viewport-height width cap
   hasTrailingSpacer: boolean;
 }
 
@@ -474,16 +475,38 @@ const DESKTOP_V_UNIT = 81;
 const DESKTOP_COMMON_HEIGHT = 144;
 
 /**
- * Packs extra desktop slave videos into large, viewport-density-capped rows so each video
- * preserves comfortable near-original size instead of shrinking into tiny 4-col/8-col tiles:
- * - Horizontal rows: always 2-col (50% width = 1/4 of a 16:9 viewport, padded on odd remainder)
- * - Mixed transition row: 1 horizontal (256fr) + up to 2 verticals (81fr each) at exact same height
- * - Vertical rows: always 3-col (padded to 3*81fr = 243u, rendered at max-h-[82vh] full viewport height)
+ * Computes optimal desktop horizontal & vertical column counts from the live viewport dimensions:
+ * - 16:10 / 16:9 (aspect ~1.6–1.78): { hCols: 2, vCols: 3 }
+ * - 21:9 ultrawide (aspect ~2.33–2.39): { hCols: 3, vCols: 4 }
+ * - 32:9 super-ultrawide (aspect ~3.55): { hCols: 4, vCols: 6 }
+ */
+export function getDesktopGridColumns(
+  viewportWidth: number,
+  viewportHeight: number
+): { hCols: number; vCols: number } {
+  const safeW = Math.max(viewportWidth || 1440, 1);
+  const safeH = Math.max(viewportHeight || 900, 1);
+  const aspect = safeW / safeH;
+
+  const hCols = Math.max(2, Math.min(4, Math.floor(aspect / 0.75)));
+  const vCols = Math.max(3, Math.min(6, Math.floor(aspect / 0.50625)));
+  return { hCols, vCols };
+}
+
+/**
+ * Packs extra desktop slave videos into large, viewport-adaptive rows so each video
+ * preserves comfortable near-original size across 16:9, 21:9 ultrawide, and 32:9 screens:
+ * - Horizontal rows: hCols per row (2 on 16:9, 3 on 21:9, 4 on 32:9), padded on remainder
+ * - Mixed transition row: remaining horizontals (< hCols) + verticals filling remaining width
+ * - Vertical rows: vCols per row (3 on 16:9, 4 on 21:9, 6 on 32:9), rendered at max-h-[90vh]
  */
 export function packDesktopExtraRows(
   extraHorizontals: Video[],
-  extraVerticals: Video[]
+  extraVerticals: Video[],
+  options?: { hCols?: number; vCols?: number }
 ): DesktopMosaicRow[] {
+  const hCols = Math.max(2, options?.hCols ?? 2);
+  const vCols = Math.max(3, options?.vCols ?? 3);
   const rows: DesktopMosaicRow[] = [];
   let hIdx = 0;
   let vIdx = 0;
@@ -504,46 +527,50 @@ export function packDesktopExtraRows(
       relativeHeight: DESKTOP_COMMON_HEIGHT / totalUnits,
       compact: false,
       isVerticalRow,
+      vColCount: vCols,
       hasTrailingSpacer: spacerUnits > 0,
     });
   };
 
-  // 1. Horizontal pairs (2-col, 50% width = 1/4 viewport each)
-  while (extraHorizontals.length - hIdx >= 2) {
-    pushRow(
-      [
-        { video: extraHorizontals[hIdx++], isVertical: false, unitWeight: DESKTOP_H_UNIT },
-        { video: extraHorizontals[hIdx++], isVertical: false, unitWeight: DESKTOP_H_UNIT },
-      ],
-      DESKTOP_H_UNIT * 2,
-      false
-    );
+  // 1. Horizontal rows (hCols per row)
+  while (extraHorizontals.length - hIdx >= hCols) {
+    const items: DesktopMosaicItem[] = [];
+    for (let i = 0; i < hCols; i++) {
+      items.push({ video: extraHorizontals[hIdx++], isVertical: false, unitWeight: DESKTOP_H_UNIT });
+    }
+    pushRow(items, DESKTOP_H_UNIT * hCols, false);
   }
 
-  // 2. Single remaining horizontal: pair with up to 2 verticals (1H + 2V = 418u) or pad to 2-col (512u)
+  // 2. Remaining horizontals (< hCols): pair with verticals to fill row cleanly or pad to hCols
   if (hIdx < extraHorizontals.length) {
-    const items: DesktopMosaicItem[] = [
-      { video: extraHorizontals[hIdx++], isVertical: false, unitWeight: DESKTOP_H_UNIT },
-    ];
+    const items: DesktopMosaicItem[] = [];
+    while (hIdx < extraHorizontals.length) {
+      items.push({ video: extraHorizontals[hIdx++], isVertical: false, unitWeight: DESKTOP_H_UNIT });
+    }
+    const hTaken = items.length;
     if (vIdx < extraVerticals.length) {
-      const takeV = Math.min(2, extraVerticals.length - vIdx);
+      const targetVSlots = Math.min(
+        Math.max(2, vCols - 1),
+        Math.max(2, Math.floor(((hCols - hTaken) * DESKTOP_H_UNIT) / DESKTOP_V_UNIT))
+      );
+      const takeV = Math.min(targetVSlots, extraVerticals.length - vIdx);
       for (let i = 0; i < takeV; i++) {
         items.push({ video: extraVerticals[vIdx++], isVertical: true, unitWeight: DESKTOP_V_UNIT });
       }
-      pushRow(items, DESKTOP_H_UNIT + DESKTOP_V_UNIT * 2, false);
+      pushRow(items, hTaken * DESKTOP_H_UNIT + targetVSlots * DESKTOP_V_UNIT, false);
     } else {
-      pushRow(items, DESKTOP_H_UNIT * 2, false);
+      pushRow(items, DESKTOP_H_UNIT * hCols, false);
     }
   }
 
-  // 3. Pure vertical rows (3-col, constrained to viewport height ~82vh)
+  // 3. Pure vertical rows (vCols per row, constrained to viewport height ~90vh)
   while (vIdx < extraVerticals.length) {
-    const takeV = Math.min(3, extraVerticals.length - vIdx);
+    const takeV = Math.min(vCols, extraVerticals.length - vIdx);
     const items: DesktopMosaicItem[] = [];
     for (let i = 0; i < takeV; i++) {
       items.push({ video: extraVerticals[vIdx++], isVertical: true, unitWeight: DESKTOP_V_UNIT });
     }
-    pushRow(items, DESKTOP_V_UNIT * 3, true);
+    pushRow(items, DESKTOP_V_UNIT * vCols, true);
   }
 
   return rows;

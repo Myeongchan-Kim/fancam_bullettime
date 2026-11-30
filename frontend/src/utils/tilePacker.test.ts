@@ -6,6 +6,7 @@ import {
   packMobileLiveAndStandbyTiles,
   getMobileLiveSlaveIds,
   getAdaptiveMobileSlaveCap,
+  getDesktopGridColumns,
   packDesktopExtraRows,
 } from './tilePacker';
 import { Video } from '../types';
@@ -358,6 +359,31 @@ describe('tilePacker', () => {
       expect(rows[2].items.length).toBe(1);
       expect(rows[2].hasTrailingSpacer).toBe(true);
       expect(rows[2].totalUnits).toBe(512); // Same 2-col width as rows above
+    });
+
+    it('adapts column counts dynamically for 16:9, 21:9 ultrawide, and 32:9 super-ultrawide viewports', () => {
+      expect(getDesktopGridColumns(1440, 900)).toEqual({ hCols: 2, vCols: 3 });
+      expect(getDesktopGridColumns(1920, 1080)).toEqual({ hCols: 2, vCols: 3 });
+      expect(getDesktopGridColumns(2560, 1080)).toEqual({ hCols: 3, vCols: 4 });
+      expect(getDesktopGridColumns(3440, 1440)).toEqual({ hCols: 3, vCols: 4 });
+      expect(getDesktopGridColumns(3840, 1080)).toEqual({ hCols: 4, vCols: 6 });
+
+      // 21:9 ultrawide packing: 3 horizontals per row and 4 verticals per row
+      const horizontals = Array.from({ length: 6 }, (_, i) =>
+        createMockVideo(400 + i, { aspect_ratio: 1.7778 })
+      );
+      const verticals = Array.from({ length: 5 }, (_, i) =>
+        createMockVideo(500 + i, { aspect_ratio: 0.5625 })
+      );
+      const rows = packDesktopExtraRows(horizontals, verticals, { hCols: 3, vCols: 4 });
+      expect(rows[0].items.length).toBe(3);
+      expect(rows[1].items.length).toBe(3);
+      expect(rows[2].items.length).toBe(4);
+      expect(rows[2].isVerticalRow).toBe(true);
+      expect(rows[2].vColCount).toBe(4);
+      expect(rows[3].items.length).toBe(1);
+      expect(rows[3].hasTrailingSpacer).toBe(true);
+      expect(rows[3].totalUnits).toBe(4 * 81);
     });
   });
 });

@@ -4,7 +4,7 @@ import { Maximize2, ExternalLink, Volume2, VolumeX, Sparkles, Play, Monitor, Rot
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Video } from '../types';
 import { getMasterConcertTime, getLocalVideoTime, isVideoActiveAtConcertTime, evaluateSlaveSyncAction } from '../utils/timelineSync';
-import { packMobileTiles, packMobileLiveAndStandbyTiles, packDesktopExtraRows, isVerticalVideo, getMobileLiveSlaveIds, getAdaptiveMobileSlaveCap, VideoTile } from '../utils/tilePacker';
+import { packMobileTiles, packMobileLiveAndStandbyTiles, packDesktopExtraRows, getDesktopGridColumns, isVerticalVideo, getMobileLiveSlaveIds, getAdaptiveMobileSlaveCap, VideoTile } from '../utils/tilePacker';
 import { useGlobalAudio } from '../context/AudioContext';
 import { SlaveVideoTile } from './multi-angle/SlaveVideoTile';
 import UnifiedVideoPlayer from './UnifiedVideoPlayer';
@@ -59,6 +59,10 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
   const MAX_SAFETY_TIMEOUT_MS = 4500; // 4.5s max safety fallback
 
   // Responsive layout, Touch Immersive Mode & Adaptive Mobile Decoder Budget states
+  const [viewportSize, setViewportSize] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    height: typeof window !== 'undefined' ? window.innerHeight : 900,
+  }));
   const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024);
   const isDesktopRef = useRef(isDesktop);
   const [isLandscape, setIsLandscape] = useState(() => typeof window !== 'undefined' && window.innerWidth > window.innerHeight && window.innerWidth < 1024);
@@ -72,6 +76,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
     const handleResize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
+      setViewportSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
       const desktop = w >= 1024;
       setIsDesktop(desktop);
       isDesktopRef.current = desktop;
@@ -1084,6 +1089,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
 
           {/* Seamless Mosaic Video Wall */}
           {(() => {
+            const { hCols, vCols } = getDesktopGridColumns(viewportSize.width, viewportSize.height);
             const isMasterVertical = isEffectiveVertical(masterVideo);
             const verticalSlaves = visibleDesktopSlaves.filter(v => isEffectiveVertical(v));
             const horizontalSlaves = visibleDesktopSlaves.filter(v => !isEffectiveVertical(v));
@@ -1106,7 +1112,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
               ) : null;
 
             const renderDesktopExtraRows = (extraH: Video[], extraV: Video[], keyPrefix: string) => {
-              const rows = packDesktopExtraRows(extraH, extraV);
+              const rows = packDesktopExtraRows(extraH, extraV, { hCols, vCols });
               if (rows.length === 0) return null;
               return rows.map((row) => (
                 <div
@@ -1114,10 +1120,13 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                   className={row.isVerticalRow ? 'w-full bg-slate-950 flex justify-center' : 'w-full bg-slate-950'}
                 >
                   <div
-                    className={`grid gap-0.5 w-full bg-slate-950 ${
-                      row.isVerticalRow ? 'max-w-[calc(82vh*27/16)]' : ''
-                    }`}
-                    style={{ gridTemplateColumns: row.gridTemplateColumns }}
+                    className="grid gap-0.5 w-full bg-slate-950"
+                    style={{
+                      gridTemplateColumns: row.gridTemplateColumns,
+                      ...(row.isVerticalRow
+                        ? { maxWidth: `calc(90vh * ${row.vColCount} * 9 / 16)` }
+                        : {}),
+                    }}
                   >
                     {row.items.map((item) => (
                       <SlaveVideoTile
@@ -1211,8 +1220,8 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                   <div
                     className={`${
                       isMasterVertical
-                        ? 'h-[calc(100vh-140px)] min-h-[560px] max-h-[84vh] aspect-[9/16] mx-auto'
-                        : 'aspect-video w-full'
+                        ? 'h-[calc(100vh-96px)] min-h-[620px] max-h-[90vh] aspect-[9/16] mx-auto'
+                        : 'aspect-video w-full max-h-[90vh]'
                     } relative bg-black overflow-hidden`}
                   >
                     {renderMasterPlayer()}
@@ -1221,24 +1230,25 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
               );
             }
 
-            // Vertical Master (9:16): Fill viewport height (~82vh) so vertical fancam is large & prominent,
-            // with up to 2 large companion angles filling the remaining width at the exact same viewport height.
+            // Vertical Master (9:16): Fill viewport height (~90vh) so vertical fancam is large & prominent,
+            // with companion angles adapting dynamically to 16:9 (up to 2) vs 21:9+ ultrawide (up to 4).
             if (isMasterVertical) {
-              const rightSlaves = visibleDesktopSlaves.slice(0, 2);
-              const overflowSlaves = visibleDesktopSlaves.slice(2);
+              const maxRightSlaves = hCols >= 3 ? 4 : 2;
+              const rightSlaves = visibleDesktopSlaves.slice(0, maxRightSlaves);
+              const overflowSlaves = visibleDesktopSlaves.slice(rightSlaves.length);
               const overflowH = overflowSlaves.filter(v => !isEffectiveVertical(v));
               const overflowV = overflowSlaves.filter(v => isEffectiveVertical(v));
               const rightVerts = rightSlaves.filter(v => isEffectiveVertical(v));
 
               return (
                 <div className="w-full flex flex-col space-y-0.5 bg-slate-950">
-                  <div className="flex w-full gap-0.5 bg-slate-950 h-[calc(100vh-140px)] min-h-[560px] max-h-[82vh]">
+                  <div className="flex w-full gap-0.5 bg-slate-950 h-[calc(100vh-96px)] min-h-[620px] max-h-[90vh]">
                     {/* Full-viewport-height Vertical Master */}
                     <div className="h-full aspect-[9/16] shrink-0 relative bg-black overflow-hidden">
                       {renderMasterPlayer()}
                     </div>
 
-                    {/* Up to 2 Large Companion Angles filling remaining viewport width */}
+                    {/* Adaptive Companion Angles filling remaining viewport width */}
                     <div className="flex-1 h-full min-w-0 bg-slate-950 overflow-hidden">
                       {rightSlaves.length === 1 ? (
                         <SlaveVideoTile
@@ -1254,7 +1264,7 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           aspectClass="w-full h-full"
                           badgeText="SET MASTER"
                         />
-                      ) : (
+                      ) : rightSlaves.length === 2 ? (
                         <div
                           className={`grid ${
                             rightVerts.length === 2 ? 'grid-cols-2' : 'grid-rows-2'
@@ -1263,6 +1273,75 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                           {rightSlaves.map(video => (
                             <SlaveVideoTile
                               key={`desktop-vmaster-r2-${video.id}`}
+                              video={video}
+                              opts={getSlaveOpts(video)}
+                              onReady={handleReady}
+                              onSelectMaster={setAsMaster}
+                              rotations={videoRotations}
+                              onRotate={rotateVideo}
+                              crops={videoCrops}
+                              onToggleCrop={toggleCropVideo}
+                              aspectClass="w-full h-full"
+                              badgeText="SET MASTER"
+                            />
+                          ))}
+                        </div>
+                      ) : rightSlaves.length === 3 && rightVerts.length === 3 ? (
+                        <div className="grid grid-cols-3 gap-0.5 w-full h-full bg-slate-950">
+                          {rightSlaves.map(video => (
+                            <SlaveVideoTile
+                              key={`desktop-vmaster-r3v-${video.id}`}
+                              video={video}
+                              opts={getSlaveOpts(video)}
+                              onReady={handleReady}
+                              onSelectMaster={setAsMaster}
+                              rotations={videoRotations}
+                              onRotate={rotateVideo}
+                              crops={videoCrops}
+                              onToggleCrop={toggleCropVideo}
+                              aspectClass="w-full h-full"
+                              badgeText="SET MASTER"
+                            />
+                          ))}
+                        </div>
+                      ) : rightSlaves.length === 3 ? (
+                        <div className="grid grid-cols-2 grid-rows-2 gap-0.5 w-full h-full bg-slate-950">
+                          <div className="col-span-2 w-full h-full">
+                            <SlaveVideoTile
+                              key={`desktop-vmaster-r3top-${rightSlaves[0].id}`}
+                              video={rightSlaves[0]}
+                              opts={getSlaveOpts(rightSlaves[0])}
+                              onReady={handleReady}
+                              onSelectMaster={setAsMaster}
+                              rotations={videoRotations}
+                              onRotate={rotateVideo}
+                              crops={videoCrops}
+                              onToggleCrop={toggleCropVideo}
+                              aspectClass="w-full h-full"
+                              badgeText="SET MASTER"
+                            />
+                          </div>
+                          {rightSlaves.slice(1, 3).map(video => (
+                            <SlaveVideoTile
+                              key={`desktop-vmaster-r3bot-${video.id}`}
+                              video={video}
+                              opts={getSlaveOpts(video)}
+                              onReady={handleReady}
+                              onSelectMaster={setAsMaster}
+                              rotations={videoRotations}
+                              onRotate={rotateVideo}
+                              crops={videoCrops}
+                              onToggleCrop={toggleCropVideo}
+                              aspectClass="w-full h-full"
+                              badgeText="SET MASTER"
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 grid-rows-2 gap-0.5 w-full h-full bg-slate-950">
+                          {rightSlaves.map(video => (
+                            <SlaveVideoTile
+                              key={`desktop-vmaster-r4-${video.id}`}
                               video={video}
                               opts={getSlaveOpts(video)}
                               onReady={handleReady}
@@ -1286,18 +1365,21 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
               );
             }
 
-            // Mixed Orientation Desktop Mosaic: Horizontal Master (256fr) + 1 or 2 Large Verticals (81fr each)
-            // Keeps at most 3 large videos in the top row; remaining angles flow below in large 2H / 3V rows.
+            // Mixed Orientation Desktop Mosaic: Horizontal Master (256fr) + adaptive Large Verticals (81fr each)
+            // Adapts smoothly from 1H+2V (16:9) to 1H+3V (21:9) and 1H+5V (32:9).
             if (verticalSlaves.length > 0) {
-              const topVerticals = verticalSlaves.slice(0, 2);
+              const maxTopVerts = Math.max(2, vCols - 1);
+              const topVerticals = verticalSlaves.slice(0, maxTopVerts);
               const extraVerticals = verticalSlaves.slice(topVerticals.length);
               const extraHorizontals = horizontalSlaves;
-              const topRowGridClass =
-                topVerticals.length === 2 ? 'grid-cols-[256fr_81fr_81fr]' : 'grid-cols-[256fr_81fr]';
+              const topRowTracks = ['minmax(0, 256fr)', ...topVerticals.map(() => 'minmax(0, 81fr)')].join(' ');
 
               return (
                 <div className="w-full flex flex-col space-y-0.5 bg-slate-950">
-                  <div className={`grid ${topRowGridClass} gap-0.5 w-full bg-slate-950`}>
+                  <div
+                    className="grid gap-0.5 w-full bg-slate-950"
+                    style={{ gridTemplateColumns: topRowTracks }}
+                  >
                     {/* Master Column (256fr, 16:9 -> height 144fr) */}
                     <div className="aspect-video relative bg-black w-full overflow-hidden">
                       {renderMasterPlayer()}
@@ -1320,38 +1402,47 @@ const MultiAnglePlayer = forwardRef<MultiAnglePlayerRef, MultiAnglePlayerProps>(
                     ))}
                   </div>
 
-                  {/* Extra Slaves below top row: large 2-col H / 1H+2V / 3-col 82vh V rows */}
+                  {/* Extra Slaves below top row: viewport-adaptive H / mixed / 90vh V rows */}
                   {renderDesktopExtraRows(extraHorizontals, extraVerticals, 'desktop-slave-extra')}
                   {renderStandbyStrip()}
                 </div>
               );
             }
 
-            /* Pure Horizontal Video Wall: Consistent 2-col rows (each video = 50% width / 1/4 viewport) */
+            /* Pure Horizontal Video Wall: Adaptive hCols per row (2 on 16:9, 3 on 21:9, 4 on 32:9) */
+            const topHorizSlaves = visibleDesktopSlaves.slice(0, Math.max(1, hCols - 1));
+            const extraPureHoriz = visibleDesktopSlaves.slice(topHorizSlaves.length);
+            const topPureHCols = Math.min(hCols, 1 + topHorizSlaves.length);
+
             return (
               <div className="w-full flex flex-col space-y-0.5 bg-slate-950">
-                <div className="grid grid-cols-2 gap-0.5 w-full bg-slate-950">
+                <div
+                  className="grid gap-0.5 w-full bg-slate-950"
+                  style={{ gridTemplateColumns: `repeat(${topPureHCols}, minmax(0, 1fr))` }}
+                >
                   <div className="aspect-video relative bg-black w-full overflow-hidden">
                     {renderMasterPlayer()}
                   </div>
-                  <SlaveVideoTile
-                    key={`desktop-pure-h-first-${visibleDesktopSlaves[0].id}`}
-                    video={visibleDesktopSlaves[0]}
-                    opts={getSlaveOpts(visibleDesktopSlaves[0])}
-                    onReady={handleReady}
-                    onSelectMaster={setAsMaster}
-                    rotations={videoRotations}
-                    onRotate={rotateVideo}
-                    crops={videoCrops}
-                    onToggleCrop={toggleCropVideo}
-                    aspectClass="aspect-video"
-                    badgeText="SET MASTER"
-                  />
+                  {topHorizSlaves.map((video) => (
+                    <SlaveVideoTile
+                      key={`desktop-pure-h-top-${video.id}`}
+                      video={video}
+                      opts={getSlaveOpts(video)}
+                      onReady={handleReady}
+                      onSelectMaster={setAsMaster}
+                      rotations={videoRotations}
+                      onRotate={rotateVideo}
+                      crops={videoCrops}
+                      onToggleCrop={toggleCropVideo}
+                      aspectClass="aspect-video"
+                      badgeText="SET MASTER"
+                    />
+                  ))}
                 </div>
 
-                {/* Remaining horizontal angles in consistent 2-col (1/4 viewport) rows */}
-                {visibleDesktopSlaves.length > 1 &&
-                  renderDesktopExtraRows(visibleDesktopSlaves.slice(1), [], 'desktop-slave-extra-pure-h')}
+                {/* Remaining horizontal angles in matching hCols rows */}
+                {extraPureHoriz.length > 0 &&
+                  renderDesktopExtraRows(extraPureHoriz, [], 'desktop-slave-extra-pure-h')}
                 {renderStandbyStrip()}
               </div>
             );
