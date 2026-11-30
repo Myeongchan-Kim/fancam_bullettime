@@ -1,3 +1,4 @@
+import hashlib
 import re
 from typing import Optional, Union
 from urllib.parse import urlparse, parse_qs
@@ -6,6 +7,35 @@ _YOUTUBE_ID_PATTERN = re.compile(r"^[0-9A-Za-z_-]{11}$")
 _YOUTUBE_URL_REGEX = re.compile(
     r"(?:v=|youtu\.be/|/embed/|/v/|/shorts/|/live/)([0-9A-Za-z_-]{11})"
 )
+_DIRECT_MEDIA_EXT_REGEX = re.compile(r"\.(?:mp4|webm|m4v|mov)(?:\?.*)?$", re.I)
+
+
+def is_direct_media_url(url: Optional[str]) -> bool:
+    """Return True if url points directly to an HTML5-playable video file (e.g. .mp4, .webm)."""
+    if not url or not isinstance(url, str):
+        return False
+    cleaned = url.strip()
+    if not (cleaned.startswith("http://") or cleaned.startswith("https://")):
+        return False
+    try:
+        parsed = urlparse(cleaned)
+        return bool(_DIRECT_MEDIA_EXT_REGEX.search(parsed.path or ""))
+    except Exception:
+        return False
+
+
+def extract_media_id(url: Optional[str]) -> Optional[str]:
+    """
+    Return the 11-char YouTube video ID for YouTube URLs, or a deterministic
+    16-char `mp4_<12hex>` identifier for direct MP4/WebM media URLs.
+    """
+    if not url or not isinstance(url, str):
+        return None
+    cleaned = url.strip()
+    if is_direct_media_url(cleaned):
+        digest = hashlib.sha256(cleaned.encode("utf-8")).hexdigest()[:12]
+        return f"mp4_{digest}"
+    return get_video_id(cleaned)
 
 
 def get_video_id(url: str) -> Optional[str]:

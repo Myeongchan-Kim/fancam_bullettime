@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.db import SessionLocal
 from app.models.models import Base, Video, Song, Concert, Contribution, ConcertSetlist
 from app.crawler.ai_parser import parse_fancam_metadata
+from app.crawler.artist_config import ArtistEventConfig, get_default_twice_config
 from app.crawler.visual_classifier import classify_fancam_visually
 
 DATABASE_URL = settings.DATABASE_URL
@@ -136,34 +137,36 @@ def get_video_info(url: str):
             browser.close()
             return None, 0, "", ""
 
-def run_deep_dive(target_city, limit_videos_per_query=20):
-    """특정 도시를 집중적으로 수집하는 로직"""
+def run_deep_dive(target_city, limit_videos_per_query=20, artist_config: ArtistEventConfig = None):
+    """특정 도시/이벤트를 집중적으로 수집하는 범용 로직 (기본값: TWICE)"""
+    cfg = artist_config or get_default_twice_config()
+    artist_name = cfg.artist
     db = SessionLocal()
 
     new_video_count = 0
-    logger.info(f"🚀 >>> '{target_city}' 집중 공략 시작...")
+    logger.info(f"🚀 >>> [{artist_name}] '{target_city}' 집중 공략 시작...")
 
     # Generate search queries
     queries = []
-    queries.append(f"TWICE {target_city} Full Concert")
+    queries.append(f"{artist_name} {target_city} Full Concert")
     
-    # Date-based queries (e.g., "TWICE 260320 Concert")
-    city_dates = [s["date"] for s in TOUR_DATA["schedule"] if s["city"] == target_city and s["date"] != "9999-12-31"]
+    # Date-based queries (e.g., "<Artist> 260320 Concert")
+    city_dates = [s["date"] for s in cfg.schedule if s.get("city") == target_city and s.get("date") != "9999-12-31"]
     for date_str in city_dates:
         try:
             date_obj = datetime.strptime(date_str, "%Y-%m-%d")
             short_date = date_obj.strftime("%y%m%d") # YYMMDD format
-            queries.append(f"TWICE {short_date} Concert")
-            queries.append(f"TWICE {short_date} Fancam")
-            queries.append(f"TWICE {date_str} Concert")
+            queries.append(f"{artist_name} {short_date} Concert")
+            queries.append(f"{artist_name} {short_date} Fancam")
+            queries.append(f"{artist_name} {date_str} Concert")
         except ValueError:
             pass
 
-    for member in MEMBERS:
-        queries.append(f"TWICE {target_city} {member} Focus")
-        queries.append(f"TWICE {target_city} {member} 직캠")
-    for song in MAIN_SONGS:
-        queries.append(f"TWICE {target_city} {song} Fancam")
+    for member in cfg.members:
+        queries.append(f"{artist_name} {target_city} {member} Focus")
+        queries.append(f"{artist_name} {target_city} {member} 직캠")
+    for song in (cfg.songs[:5] if cfg.songs else MAIN_SONGS):
+        queries.append(f"{artist_name} {target_city} {song} Fancam")
     
     random.shuffle(queries)
 
@@ -206,7 +209,7 @@ def run_deep_dive(target_city, limit_videos_per_query=20):
                         channel_elems = video.locator(".ytd-channel-name a").all()
                         channel = channel_elems[0].inner_text() if channel_elems else "Unknown"
 
-                        metadata = parse_fancam_metadata(title, channel)
+                        metadata = parse_fancam_metadata(title, channel, artist_config=cfg)
                         if metadata and metadata.get("is_valid_fancam"):
                             song_names = metadata.get("songs", [])
                             c_city = metadata.get("city") or target_city
