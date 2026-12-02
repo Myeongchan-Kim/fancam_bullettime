@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, ExternalLink, Youtube, ShieldCheck, Clock, Hash, Type, MapPin } from 'lucide-react';
+import { Search, ExternalLink, Youtube, ShieldCheck, Clock, Hash, Type, MapPin, MessageSquare } from 'lucide-react';
 import { Video, Song, Concert } from '../types';
 import { API_BASE_URL } from '../constants';
 import SetlistSlider from '../components/SetlistSlider';
+import AdminFeedbackPanel from '../components/AdminFeedbackPanel';
 
 const AdminDashboardPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,6 +29,7 @@ const AdminDashboardPage = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [localSearch, setLocalSearch] = useState(searchQuery);
+  const activeTab = searchParams.get('tab') === 'feedback' ? 'feedback' : 'videos';
 
   useEffect(() => {
     setLocalSearch(searchQuery);
@@ -139,13 +141,52 @@ const AdminDashboardPage = () => {
       <div className="flex flex-col md:flex-row justify-between items-center gap-6">
         <h1 className="text-3xl font-black italic uppercase tracking-tighter text-white flex items-center gap-3">
           <ShieldCheck className="h-8 w-8 text-twice-magenta" />
-          Admin Video Dashboard
+          Admin Dashboard
         </h1>
         
-        <div className="flex gap-4 items-center">
-           <Link to="/" className="text-xs font-bold text-gray-500 hover:text-white uppercase tracking-widest transition-colors">Back to Gallery</Link>
+        <div className="flex gap-3 items-center">
+          <div className="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-1">
+            <button
+              type="button"
+              onClick={() =>
+                setSearchParams((prev) => {
+                  prev.delete('tab');
+                  return prev;
+                }, { replace: true })
+              }
+              className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-colors ${
+                activeTab === 'videos'
+                  ? 'bg-twice-magenta text-white'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Videos
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setSearchParams((prev) => {
+                  prev.set('tab', 'feedback');
+                  return prev;
+                }, { replace: true })
+              }
+              className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors ${
+                activeTab === 'feedback'
+                  ? 'bg-twice-magenta text-white'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" /> Feedback
+            </button>
+          </div>
+          <Link to="/" className="text-xs font-bold text-gray-500 hover:text-white uppercase tracking-widest transition-colors">Back to Gallery</Link>
         </div>
       </div>
+
+      {activeTab === 'feedback' ? (
+        <AdminFeedbackPanel />
+      ) : (
+      <>
 
       <section className="bg-slate-900/50 rounded-[2.5rem] border border-slate-800/50 p-2 overflow-hidden shadow-2xl">
         <SetlistSlider 
@@ -268,6 +309,8 @@ const AdminDashboardPage = () => {
           )}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

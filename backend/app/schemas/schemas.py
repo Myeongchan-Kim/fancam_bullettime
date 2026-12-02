@@ -226,3 +226,54 @@ class VideoPagination(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+class FeedbackCreate(BaseModel):
+    category: str = "feature"
+    message: str
+    nickname: Optional[str] = None
+    page_url: Optional[str] = None
+    video_id: Optional[int] = None
+    viewport: Optional[str] = None
+    website: Optional[str] = None  # Honeypot anti-spam field
+
+
+class FeedbackPublicItem(BaseModel):
+    id: int
+    category: str
+    message: str
+    nickname: Optional[str] = None
+    status: str
+    admin_reply: Optional[str] = None
+    resolved_at: Optional[datetime] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FeedbackAdminItem(BaseModel):
+    id: int
+    category: str
+    message: str
+    nickname: Optional[str] = None
+    page_url: Optional[str] = None
+    video_id: Optional[int] = None
+    viewport: Optional[str] = None
+    user_agent: Optional[str] = None
+    status: str
+    admin_reply: Optional[str] = None
+    resolved_at: Optional[datetime] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FeedbackAdminUpdate(BaseModel):
+    status: Optional[str] = None
+    admin_reply: Optional[str] = None
+
+
+class FeedbackBulkUpdate(BaseModel):
+    ids: List[int]
+    status: str
+    admin_reply: Optional[str] = None
+

@@ -212,3 +212,25 @@ class VideoSyncSegment(Base):
     
     video = relationship("Video", back_populates="sync_segments")
     setlist = relationship("ConcertSetlist", lazy="joined")
+
+
+class Feedback(Base):
+    __tablename__ = "feedbacks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    category = Column(String, default="feature", index=True, nullable=False)  # feature | bug | concert_request | other
+    message = Column(String, nullable=False)
+    nickname = Column(String, nullable=True)
+
+    # Auto-captured client context for debugging
+    page_url = Column(String, nullable=True)
+    video_id = Column(Integer, nullable=True, index=True)
+    viewport = Column(String, nullable=True)
+    user_agent = Column(String, nullable=True)
+    ip_hash = Column(String, nullable=True, index=True)
+
+    # Triage & public changelog fields
+    status = Column(String, default="new", index=True, nullable=False)  # new | planned | done | dismissed
+    admin_reply = Column(String, nullable=True)
+    resolved_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC), index=True)

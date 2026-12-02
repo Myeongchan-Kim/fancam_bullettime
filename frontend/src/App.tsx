@@ -11,6 +11,7 @@ import { API_BASE_URL } from './constants';
 import { GlobalAudioProvider } from './context/AudioContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { GlobalAudioButton } from './components/GlobalAudioButton';
+import { FeedbackWidget } from './components/FeedbackWidget';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -102,6 +103,7 @@ function AppShell() {
           </div>
         </footer>
       </div>
+      <FeedbackWidget />
     </Router>
   </GlobalAudioProvider>
   );
