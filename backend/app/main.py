@@ -9,6 +9,7 @@ from .api.v1.concerts import router as concerts_router
 from .api.v1.songs import router as songs_router
 from .api.v1.contributions import router as contributions_router
 from .api.v1.admin import router as admin_router
+from .api.v1.feedback import router as feedback_router
 
 # --- Logging Setup ---
 logging.basicConfig(level=logging.INFO)
@@ -32,6 +33,7 @@ app.include_router(concerts_router)
 app.include_router(songs_router)
 app.include_router(contributions_router)
 app.include_router(admin_router)
+app.include_router(feedback_router)
 
 @app.get("/")
 def read_root():
